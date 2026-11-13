@@ -955,3 +955,16 @@
 .mod-text-popup .tp-ink-line { width: 14px; height: var(--tp-weight); border-radius: 3px; background: currentColor; }
 
 .mod-text-popup .tp-ink-recall { margin-top: 8px; width: 100%; }
+
+/* Diagram comparison is scoped to one existing Markdown editor. */
+.markdown-source-view.tp-compare-open { display:grid; grid-template-columns:minmax(0, 42fr) minmax(0, 58fr); grid-template-rows:minmax(0,1fr); }
+.tp-compare-open > .cm-editor { grid-area:1/2;min-width:0; }
+.tp-compare-pane { grid-area:1/1; min-width:0; display:flex;flex-direction:column;border-inline-end:1px solid var(--background-modifier-border);background:var(--background-primary);color:var(--text-normal); }
+.tp-compare-bar { display:flex;align-items:center;gap:6px;padding:8px; }
+.tp-compare-bar strong { flex:1; }
+.tp-compare-status:not(:empty) { padding:4px 10px;color:var(--text-muted); }
+.tp-compare-surface { overflow:auto; padding:10px;min-height:0; }
+.tp-compare-surface img { display:block;max-width:100%;height:auto;margin:auto; }
+button.tp-compare-entry { position:absolute;z-index:5;font-size:var(--font-ui-small);padding:2px 6px;color:var(--text-normal);background:var(--background-secondary); }
+button.tp-compare-entry[hidden] { display:none; }
+.tp-render-stage { position:fixed;left:-200vw;top:0;width:800px;visibility:hidden;pointer-events:none; }

@@ -487,3 +487,11 @@ src/
 - 键位注册在 `Modal` 自带的 `this.scope` 上（`open()` 时核心已把它压进键盘栈，`close()` 时自动弹出，不会漏监听）。handler **返回 `false`** 才会让核心 `preventDefault` + `stopPropagation`，方向键不会冒泡给编辑器；`modifiers` 传 `null` 表示不限修饰键，与内置图片 lightbox 行为对齐。
 - `MarkdownRenderer.render` 是 **append 语义且异步**：连按方向键时两次渲染会交错写进同一个容器导致内容串台。因此每次切换都渲染到**独立的新容器**，并配合自增 `renderToken` 丢弃过期渲染；子组件一律用 `Component.addChild` / `removeChild` 管理（它们会随父组件自动 load / unload），不手写 `load()` / `unload()`。
 - Alt+Click 的缩放过渡**不用 CSS `transition`**，而是 `requestAnimationFrame` 逐帧写 scale 变量与滚动量。屏幕坐标 = 元素原点 − 滚动量 + scale × 元素本地坐标，`transition` 只管得住 `transform` 那一项，滚动还得靠另一条时间线去追 —— 两条时间线一定会错开，中途就能看到锚点脱轨。「每帧先写 scale 变量、再写滚动量」的顺序也不能反：滚动赋值会被夹在由 scale 决定的滚动上限上，反过来会被夹在上一帧的上限上。整个过渡（`VIEW_ZOOM_DURATION` / `easeOutCubic` / `zoomTweenFrame`）是可打断的：切换条目、恢复默认、开始拖拽、关窗都会先 `cancelViewZoom()`。
+
+### 图表对照编辑（桌面原型）
+
+在 Markdown 编辑视图中，将鼠标移到 PlantUML 或 Mermaid 图块，或把光标移入对应围栏，点击「对照编辑」。同一标签左侧固定该图，右侧仍是原笔记编辑器。点击「回到源码」定位当前围栏；点 × 收起，不改变原编辑器的撤销历史。支持顶层闭合的 plantuml、puml、mermaid 围栏，不接管阅读视图、独立 .puml 文件或原放大弹窗。
+
+停笔约 400 ms 后渲染。当前块有错时保留它上一次成功的图；切到另一块会立即清空旧预览，删除目标围栏会收起预览。Mermaid 使用 Obsidian 自带渲染器；PlantUML 原型仅验证桌面 obsidian-plantuml 本地 JAR 模式，依赖该插件的内部适配方法，不会把笔记源码发送给服务器。预览只用于查看，不提供标注和图内链接跳转。
+
+验收：打开独立库「图表对照编辑验收.md」，点击第二张图。把 Second 改名，在图上方插入正文，观察预览是否保持固定。改错箭头再修正，随后切到 Mermaid；关闭后 Ctrl+Z 应撤销刚才输入的文字。原有放大和标注仍从原按钮进入。

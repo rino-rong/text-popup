@@ -1,3 +1,4 @@
+import { registerCompare } from './compare-editor';
 import { Plugin } from 'obsidian';
 import { registerCommands } from './commands';
 import { registerBlockScanner, removeAllActions } from './scanner';
@@ -11,6 +12,7 @@ export default class TextPopupPlugin extends Plugin {
 
 		this.addSettingTab(new TextPopupSettingTab(this.app, this));
 		registerBlockScanner(this);
+		registerCompare(this);
 		registerCommands(this);
 	}
 

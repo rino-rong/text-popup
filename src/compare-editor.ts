@@ -1,4 +1,4 @@
-import { MarkdownView, Platform, editorInfoField } from 'obsidian';
+import { setIcon, MarkdownView, Platform, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
@@ -30,10 +30,11 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   abort = new AbortController();
   constructor(readonly view: EditorView) {
    this.fences=diagramFences(view.state.doc);
-   this.button=view.dom.createEl('button',{cls:'tp-compare-entry',text:'对照编辑'});
+   this.button=view.dom.createEl('button',{cls:'tp-compare-entry interactive-child',attr:{type:'button'}});
+   setIcon(this.button,'columns-2');
    this.button.hidden=true;
-   this.button.onmousedown=e=>e.preventDefault();
-   this.button.onclick=e=>{e.stopPropagation();if(!this.target)return;if(this.target.start===this.pinned?.start)this.close(true);else this.open(this.target)};
+   this.button.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+   this.button.onclick=e=>{e.preventDefault();e.stopPropagation();if(!this.target)return;if(this.target.start===this.pinned?.start)this.close(true);else this.open(this.target)};
    const opts={signal:this.abort.signal};
    view.dom.addEventListener('pointerover',e=>{if(e.target instanceof Element && !this.button.contains(e.target)){this.hover=e.target;this.schedule()}},opts);
    view.dom.addEventListener('pointerleave',()=>{this.hover=null;this.schedule()},opts);
@@ -45,8 +46,8 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   }
   place() {
    const v=this.view,info=v.state.field(editorInfoField,false);
-   this.target=undefined;this.button.hidden=true;
-   if(!(info instanceof MarkdownView)||info.file?.extension!=='md'||!plugin.settings.enabled)return;
+   this.target=undefined;
+   if(!(info instanceof MarkdownView)||info.file?.extension!=='md'||!plugin.settings.enabled){this.button.hidden=true;return}
    let f:DiagramFence|undefined, rect: Pick<DOMRect,'top'|'right'|'bottom'> | null=null;
    const hit=this.hover?.closest('.cm-embed-block,.cm-line');
    if(hit && v.contentDOM.contains(hit)){
@@ -55,17 +56,35 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     if(f&&hit.matches('.cm-embed-block'))rect=hit.getBoundingClientRect();
    }
    f??=this.fences.find(x=>x.start<=v.state.selection.main.head&&v.state.selection.main.head<=x.end);
-   if(!f)return;
+   if(!f){this.button.hidden=true;return}
    const bounds=v.dom.getBoundingClientRect();
+   const node=v.domAtPos(f.start).node;
+   const line=(node.nodeType===1?node as Element:node.parentElement)?.closest('.cm-line');
+   const rendered=hit?.matches('.cm-embed-block') && v.contentDOM.contains(hit) ? hit : null;
+   const toolbar=rendered?.querySelector<HTMLElement>(':scope > .embed-actions');
    if(!rect){
     const top=v.coordsAtPos(f.start),bottom=v.coordsAtPos(f.end);
-    if(!top||!bottom)return;
-    rect={top:top.top,bottom:bottom.bottom,right:bounds.right};
+    if(!top||!bottom){this.button.hidden=true;return}
+    rect={top:top.top,bottom:bottom.bottom,right:line?.getBoundingClientRect().right ?? bounds.right};
    }
-   if(rect.bottom<bounds.top||rect.top>bounds.bottom)return;
-   this.button.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
-   this.button.style.right=Math.max(4,bounds.right-rect.right+48)+'px';
-   this.target=f;this.button.setText(this.pinned?.start===f.start?'收起预览':'对照编辑');this.button.hidden=false;
+   if(rect.bottom<bounds.top||rect.top>bounds.bottom){this.button.hidden=true;return}
+   if(toolbar){
+    // Share the native flex row: themes and extra actions can change its width.
+    if(this.button.parentElement!==toolbar)toolbar.prepend(this.button);
+    this.button.style.removeProperty('top');this.button.style.removeProperty('right');
+   }else{
+    // CodeMirror owns source lines. Keep our control outside editable content.
+    if(this.button.parentElement!==v.dom)v.dom.append(this.button);
+    const chip=line?.querySelector('.code-block-flair,.embed-actions')?.getBoundingClientRect();
+    const edge=chip?.width?Math.min(chip.left,rect.right):rect.right;
+    this.button.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
+    this.button.style.right=Math.max(4,bounds.right-edge+4)+'px';
+   }
+   const active=this.pinned?.start===f.start;
+   const label=active?'收起预览':'对照编辑';
+   this.button.title=label;this.button.setAttribute('aria-label',label);
+   this.button.setAttribute('aria-pressed',String(active));
+   this.target=f;this.button.hidden=false;
   }
   update(u: ViewUpdate) {
    if(this.path && this.path!==u.state.field(editorInfoField,false)?.file?.path)this.close(false);

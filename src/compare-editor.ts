@@ -1,9 +1,10 @@
-import { setIcon, MarkdownView, Platform, editorInfoField } from 'obsidian';
+import { parseYaml, setIcon, MarkdownView, Platform, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
 import type TextPopupPlugin from './main';
 import { diagramFences, type DiagramFence } from './compare-fences';
+import { sidebarTitle } from './compare-title';
 import { renderDiagram } from './compare-render';
 
 const SLOW_RENDER_MS = 450;
@@ -21,6 +22,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   layout?: HTMLButtonElement;
   back?: HTMLButtonElement;
   title?: HTMLElement;
+  format?: HTMLElement;
   status?: HTMLElement;
   surface?: HTMLElement;
   last = '';
@@ -98,7 +100,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
      const z=u.changes.mapPos(this.pinned.close,1,MapMode.TrackAfter);
      this.pinned=this.fences.find(f=>f.start===a && f.close===z);
      if(!this.pinned)this.close(false);
-     else this.refresh();
+     else {this.updateTitle();this.refresh()}
     }
    }
    if(u.docChanged||u.selectionSet||u.geometryChanged||u.viewportChanged)this.schedule();
@@ -111,6 +113,8 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     const bar=this.pane.createDiv({cls:'tp-compare-bar'});
     const caption=bar.createDiv({cls:'tp-compare-caption'});
     this.title=caption.createEl('strong');
+    this.format=caption.createSpan({cls:'tp-compare-format'});
+    this.format.hidden=true;
     this.status=caption.createSpan({cls:'tp-compare-status',attr:{role:'status'}});
     this.layout=bar.createEl('button',{cls:'tp-compare-layout'});
     this.layout.onmousedown=e=>e.preventDefault();
@@ -141,9 +145,21 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     if(p.parentElement===host)p.remove();
     this.showSlot({start:f.start,end:f.end,pane:p});
    }
+   this.updateTitle();
    this.layout?.setText(this.side?'移回块下':'固定到侧栏');
    if(this.back)this.back.hidden=!this.side;
    this.view.requestMeasure();this.schedule();
+  }
+  updateTitle() {
+   const f=this.pinned;
+   if(!f||!this.title||!this.format)return;
+   const type=f.lang==='mermaid'?'Mermaid':'PlantUML';
+   const name=this.side?sidebarTitle(this.view.state.doc,this.fences,f,parseYaml):'';
+   const title=name||type;
+   if(this.title.textContent!==title)this.title.setText(title);
+   if(this.side)this.title.title=title;else this.title.removeAttribute('title');
+   this.format.hidden=!name;
+   if(name && this.format.textContent!==type)this.format.setText(type);
   }
   go(f:DiagramFence) {
    this.view.dispatch({selection:{anchor:f.body},scrollIntoView:true});this.view.focus();
@@ -160,7 +176,6 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const key=f.lang+'\n'+src;
    if(!force&&key===this.last)return;
    this.last=key;const token=++this.version;
-   this.title?.setText(f.lang==='mermaid'?'Mermaid':'PlantUML');
    this.view.dom.win.clearTimeout(this.slowTimer);
    const hasImage=!!this.surface?.firstChild;
    if(!hasImage)this.setStatus('正在生成预览…');
@@ -202,7 +217,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    }
    this.side=false;this.layout=this.back=undefined;this.pane=undefined;
    this.pinned=undefined;this.path=undefined;this.last='';
-   this.title=this.status=this.surface=undefined;
+   this.title=this.format=this.status=this.surface=undefined;
    if(focus){this.view.requestMeasure();this.view.focus()}
   }
   destroy(){this.abort.abort();this.view.dom.win.cancelAnimationFrame(this.frame);this.close(false);this.button.remove()}

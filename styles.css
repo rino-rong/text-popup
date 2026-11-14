@@ -985,3 +985,20 @@ button.tp-compare-entry[hidden] { display:none; }
 .tp-compare-slot .tp-compare-surface { max-height: 55vh; }
 .tp-compare-slot .tp-compare-bar { padding-block: 2px; }
 .tp-compare-bar button[hidden] { display:none; }
+
+/* Pinned only: title and type get the full first row. A status shares
+   the controls' existing second row, so an error never covers the name. */
+.tp-compare-open > .tp-compare-pane .tp-compare-bar {
+ display:grid; grid-template-columns:minmax(0,1fr) auto auto auto;
+}
+.tp-compare-open > .tp-compare-pane .tp-compare-caption { display:contents; }
+.tp-compare-open > .tp-compare-pane .tp-compare-caption strong {
+ grid-area:1/1/2/-1; visibility:visible; min-width:0;
+}
+.tp-compare-open > .tp-compare-pane .tp-compare-caption:has(.tp-compare-format:not([hidden])) strong { grid-column-end:-2; }
+.tp-compare-open > .tp-compare-pane .tp-compare-format {
+ grid-area:1/4; justify-self:end; font-size:var(--font-ui-small); color:var(--text-muted);
+}
+.tp-compare-open > .tp-compare-pane .tp-compare-status { grid-area:2/1; min-width:0; }
+.tp-compare-open > .tp-compare-pane .tp-compare-bar button { grid-row:2; }
+.tp-compare-format[hidden] { display:none; }

@@ -1,4 +1,4 @@
-import { parseYaml, setIcon, MarkdownView, Platform, editorInfoField } from 'obsidian';
+import { editorLivePreviewField, parseYaml, setIcon, MarkdownView, Platform, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
@@ -21,6 +21,8 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   sideButton: HTMLButtonElement;
   pane?: HTMLElement;
   side = false;
+  // Keep the layout buttons under the pointer when a native widget becomes source.
+  sourceRightInset?: number;
   layout?: HTMLButtonElement;
   back?: HTMLButtonElement;
   title?: HTMLElement;
@@ -56,8 +58,12 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    button.onclick=e=>{
     e.preventDefault();e.stopPropagation();
     const f=this.target;if(!f)return;
+    const block=this.entries.closest('.cm-embed-block');
+    if(block){
+     this.sourceRightInset=block.getBoundingClientRect().right-this.entries.getBoundingClientRect().right;
+    }else if(this.pinned?.start!==f.start)this.sourceRightInset=undefined;
     if(this.pinned?.start!==f.start){this.side=side;this.open(f)}
-    else if(this.layoutShown(f,side))this.close(true);
+    else if(this.layoutShown(f,side))this.returnToDiagram(f);
     else if(this.side===side)this.open(f); // Resume inline preview after native takeover.
     else this.switchLayout(side);
    };
@@ -68,6 +74,15 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    // A remembered inline anchor can coexist with the native rendered block.
    // Use the decoration state, not DOM presence (long blocks may be virtualized).
    return side || this.view.state.field(inlinePreviewField).decorations.size>0;
+  }
+  returnToDiagram(f:DiagramFence) {
+   const v=this.view,head=v.state.selection.main.head;
+   const inFence=head>=f.start && head<=f.end;
+   this.close(true);
+   if(!inFence || !v.state.field(editorLivePreviewField,false))return;
+   // Prefer the preceding line so closing a long diagram doesn't jump to its foot.
+   const pos=f.start>0?f.start-1:f.end<v.state.doc.length?f.end+1:null;
+   if(pos!==null)v.dispatch({selection:{anchor:pos},annotations:Transaction.addToHistory.of(false)});
   }
   switchLayout(side:boolean) {
    this.side=side;this.mount();this.view.focus();
@@ -109,7 +124,8 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     const chip=line?.querySelector('.code-block-flair,.embed-actions')?.getBoundingClientRect();
     const edge=chip?.width?Math.min(chip.left,rect.right):rect.right;
     this.entries.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
-    this.entries.style.right=Math.max(4,bounds.right-edge+4)+'px';
+    const inset=this.pinned?.start===f.start?this.sourceRightInset:undefined;
+    this.entries.style.right=Math.max(4,bounds.right-edge+4,bounds.right-rect.right+(inset??4))+'px';
    }
    for(const [button,side] of [[this.inlineButton,false],[this.sideButton,true]] as const){
     const pressed=this.layoutShown(f,side);
@@ -243,7 +259,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     }
     p.remove();
    }
-   this.side=false;this.layout=this.back=undefined;this.pane=undefined;
+   this.sourceRightInset=undefined;this.side=false;this.layout=this.back=undefined;this.pane=undefined;
    this.pinned=undefined;this.path=undefined;this.last='';
    this.title=this.format=this.status=this.surface=undefined;
    if(focus){this.view.requestMeasure();this.view.focus()}

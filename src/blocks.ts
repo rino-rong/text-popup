@@ -588,7 +588,10 @@ const MATCHERS: ReadonlyArray<(lines: readonly string[], start: number) => Block
  * `.cm-embed-block`（它由 Callout 的渲染器画出来），若也当候选就会出现「能翻到、但永远没有图标」的幽灵条目。
  */
 export function scanTextBlocks(text: string): TextBlockRegion[] {
-	const lines = text.split('\n');
+	return scanBlockLines(text.split('\n'));
+}
+
+export function scanBlockLines(lines: readonly string[]): TextBlockRegion[] {
 	const regions: TextBlockRegion[] = [];
 
 	for (let start = 0; start < lines.length; start++) {

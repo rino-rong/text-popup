@@ -3,8 +3,7 @@ import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
 import type TextPopupPlugin from './main';
-import { diagramFences, type DiagramFence } from './compare-fences';
-import { sidebarTitle } from './compare-title';
+import { parseDiagramIndex, type DiagramIndex, type DiagramFence } from './compare-fences';
 import { renderDiagram } from './compare-render';
 
 const SLOW_RENDER_MS = 450;
@@ -13,7 +12,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
  if (Platform.isMobile) return;
  plugin.registerEditorExtension(inlinePreviewField);
  plugin.registerEditorExtension(ViewPlugin.fromClass(class {
-  fences: DiagramFence[] = [];
+  index: DiagramIndex;
   pinned?: DiagramFence;
   target?: DiagramFence;
   entries: HTMLElement;
@@ -38,7 +37,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   path?: string;
   abort = new AbortController();
   constructor(readonly view: EditorView) {
-   this.fences=diagramFences(view.state.doc);
+   this.index=parseDiagramIndex(view.state.doc);
    this.entries=view.dom.createDiv({cls:'tp-compare-entries interactive-child',attr:{role:'group','aria-label':'图表对照布局'}});
    this.inlineButton=this.createEntry(false);
    this.sideButton=this.createEntry(true);
@@ -98,10 +97,10 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const hit=this.hover?.closest('.cm-embed-block,.cm-line');
    if(hit && v.contentDOM.contains(hit)){
     const pos=v.posAtDOM(hit);
-    f=this.fences.find(x=>x.start<=pos && pos<=x.end);
+    f=this.index.fences.find(x=>x.start<=pos && pos<=x.end);
     if(f&&hit.matches('.cm-embed-block'))rect=hit.getBoundingClientRect();
    }
-   f??=this.fences.find(x=>x.start<=v.state.selection.main.head&&v.state.selection.main.head<=x.end);
+   f??=this.index.fences.find(x=>x.start<=v.state.selection.main.head&&v.state.selection.main.head<=x.end);
    if(!f){this.entries.hidden=true;return}
    const bounds=v.dom.getBoundingClientRect();
    const node=v.domAtPos(f.start).node;
@@ -138,11 +137,11 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   update(u: ViewUpdate) {
    if(this.path && this.path!==u.state.field(editorInfoField,false)?.file?.path)this.close(false);
    if(u.docChanged){
-    this.fences=diagramFences(u.state.doc);
+    this.index=parseDiagramIndex(u.state.doc);
     if(this.pinned){
      const a=u.changes.mapPos(this.pinned.start,1,MapMode.TrackAfter);
      const z=u.changes.mapPos(this.pinned.close,1,MapMode.TrackAfter);
-     this.pinned=this.fences.find(f=>f.start===a && f.close===z);
+     this.pinned=this.index.fences.find(f=>f.start===a && f.close===z);
      if(!this.pinned)this.close(false);
      else {this.updateTitle();this.refresh()}
     }
@@ -202,7 +201,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const f=this.pinned;
    if(!f||!this.title||!this.format)return;
    const type=f.lang==='mermaid'?'Mermaid':'PlantUML';
-   const name=this.side?sidebarTitle(this.view.state.doc,this.fences,f,parseYaml):'';
+   const name=this.side?this.index.titleFor(f,parseYaml):'';
    const title=name||type;
    if(this.title.textContent!==title)this.title.setText(title);
    if(this.side)this.title.title=title;else this.title.removeAttribute('title');

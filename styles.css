@@ -972,12 +972,13 @@ button.tp-compare-entry {
  min-width:24px; height:24px; padding:2px 6px; color:var(--text-muted);
  background:var(--background-secondary); box-shadow:none;
 }
-.cm-editor > button.tp-compare-entry { position:absolute; z-index:5; }
-.embed-actions > button.tp-compare-entry { position:static; order:-1; }
+.tp-compare-entries { display:inline-flex; flex:none; align-items:center; gap:2px; }
+.cm-editor > .tp-compare-entries { position:absolute; z-index:5; }
+.embed-actions > .tp-compare-entries { position:static; order:-1; }
 button.tp-compare-entry .svg-icon { width:16px; height:16px; }
 button.tp-compare-entry:hover, button.tp-compare-entry:focus-visible,
 button.tp-compare-entry[aria-pressed="true"] { color:var(--text-normal); background:var(--background-modifier-hover); }
-button.tp-compare-entry[hidden] { display:none; }
+.tp-compare-entries[hidden] { display:none; }
 .tp-render-stage { position:fixed;left:-200vw;top:0;width:800px;visibility:hidden;pointer-events:none; }
 
 .tp-compare-slot { display: block; margin-block: 4px 12px; }

@@ -16,7 +16,9 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   fences: DiagramFence[] = [];
   pinned?: DiagramFence;
   target?: DiagramFence;
-  button: HTMLButtonElement;
+  entries: HTMLElement;
+  inlineButton: HTMLButtonElement;
+  sideButton: HTMLButtonElement;
   pane?: HTMLElement;
   side = false;
   layout?: HTMLButtonElement;
@@ -35,16 +37,33 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   abort = new AbortController();
   constructor(readonly view: EditorView) {
    this.fences=diagramFences(view.state.doc);
-   this.button=view.dom.createEl('button',{cls:'tp-compare-entry interactive-child',attr:{type:'button'}});
-   setIcon(this.button,'columns-2');
-   this.button.hidden=true;
-   this.button.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
-   this.button.onclick=e=>{e.preventDefault();e.stopPropagation();if(!this.target)return;if(this.target.start===this.pinned?.start)this.close(true);else this.open(this.target)};
+   this.entries=view.dom.createDiv({cls:'tp-compare-entries interactive-child',attr:{role:'group','aria-label':'图表对照布局'}});
+   this.inlineButton=this.createEntry(false);
+   this.sideButton=this.createEntry(true);
+   this.entries.hidden=true;
    const opts={signal:this.abort.signal};
-   view.dom.addEventListener('pointerover',e=>{if(e.target instanceof Element && !this.button.contains(e.target)){this.hover=e.target;this.schedule()}},opts);
+   view.dom.addEventListener('pointerover',e=>{if(e.target instanceof Element && !this.entries.contains(e.target)){this.hover=e.target;this.schedule()}},opts);
    view.dom.addEventListener('pointerleave',()=>{this.hover=null;this.schedule()},opts);
    view.scrollDOM.addEventListener('scroll',()=>{this.hover=null;this.schedule()},opts);
    this.schedule();
+  }
+  createEntry(side:boolean) {
+   const label=side?'固定到左侧栏':'块下预览';
+   const button=this.entries.createEl('button',{cls:'tp-compare-entry',attr:{type:'button','aria-label':label,'aria-pressed':'false','data-layout':side?'side':'inline'}});
+   setIcon(button,side?'panel-left':'panel-bottom');
+   button.title=label;
+   button.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+   button.onclick=e=>{
+    e.preventDefault();e.stopPropagation();
+    const f=this.target;if(!f)return;
+    if(this.pinned?.start!==f.start){this.side=side;this.open(f)}
+    else if(this.side===side)this.close(true);
+    else this.switchLayout(side);
+   };
+   return button;
+  }
+  switchLayout(side:boolean) {
+   this.side=side;this.mount();this.view.focus();
   }
   schedule() {
    if(!this.frame)this.frame=this.view.dom.win.requestAnimationFrame(()=>{this.frame=0;this.place()});
@@ -52,7 +71,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   place() {
    const v=this.view,info=v.state.field(editorInfoField,false);
    this.target=undefined;
-   if(!(info instanceof MarkdownView)||info.file?.extension!=='md'||!plugin.settings.enabled){this.button.hidden=true;return}
+   if(!(info instanceof MarkdownView)||info.file?.extension!=='md'||!plugin.settings.enabled){this.entries.hidden=true;return}
    let f:DiagramFence|undefined, rect: Pick<DOMRect,'top'|'right'|'bottom'> | null=null;
    const hit=this.hover?.closest('.cm-embed-block,.cm-line');
    if(hit && v.contentDOM.contains(hit)){
@@ -61,7 +80,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     if(f&&hit.matches('.cm-embed-block'))rect=hit.getBoundingClientRect();
    }
    f??=this.fences.find(x=>x.start<=v.state.selection.main.head&&v.state.selection.main.head<=x.end);
-   if(!f){this.button.hidden=true;return}
+   if(!f){this.entries.hidden=true;return}
    const bounds=v.dom.getBoundingClientRect();
    const node=v.domAtPos(f.start).node;
    const line=(node.nodeType===1?node as Element:node.parentElement)?.closest('.cm-line');
@@ -69,27 +88,29 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const toolbar=rendered?.querySelector<HTMLElement>(':scope > .embed-actions');
    if(!rect){
     const top=v.coordsAtPos(f.start),bottom=v.coordsAtPos(f.end);
-    if(!top||!bottom){this.button.hidden=true;return}
+    if(!top||!bottom){this.entries.hidden=true;return}
     rect={top:top.top,bottom:bottom.bottom,right:line?.getBoundingClientRect().right ?? bounds.right};
    }
-   if(rect.bottom<bounds.top||rect.top>bounds.bottom){this.button.hidden=true;return}
+   if(rect.bottom<bounds.top||rect.top>bounds.bottom){this.entries.hidden=true;return}
    if(toolbar){
     // Share the native flex row: themes and extra actions can change its width.
-    if(this.button.parentElement!==toolbar)toolbar.prepend(this.button);
-    this.button.style.removeProperty('top');this.button.style.removeProperty('right');
+    if(this.entries.parentElement!==toolbar)toolbar.prepend(this.entries);
+    this.entries.style.removeProperty('top');this.entries.style.removeProperty('right');
    }else{
     // CodeMirror owns source lines. Keep our control outside editable content.
-    if(this.button.parentElement!==v.dom)v.dom.append(this.button);
+    if(this.entries.parentElement!==v.dom)v.dom.append(this.entries);
     const chip=line?.querySelector('.code-block-flair,.embed-actions')?.getBoundingClientRect();
     const edge=chip?.width?Math.min(chip.left,rect.right):rect.right;
-    this.button.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
-    this.button.style.right=Math.max(4,bounds.right-edge+4)+'px';
+    this.entries.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
+    this.entries.style.right=Math.max(4,bounds.right-edge+4)+'px';
    }
    const active=this.pinned?.start===f.start;
-   const label=active?'收起预览':'对照编辑';
-   this.button.title=label;this.button.setAttribute('aria-label',label);
-   this.button.setAttribute('aria-pressed',String(active));
-   this.target=f;this.button.hidden=false;
+   for(const [button,pressed] of [[this.inlineButton,active&&!this.side],[this.sideButton,active&&this.side]] as const){
+    button.setAttribute('aria-pressed',String(pressed));
+    const label=button.getAttribute('aria-label')!;
+    button.title=pressed?label+'（点击收起）':label;
+   }
+   this.target=f;this.entries.hidden=false;
   }
   update(u: ViewUpdate) {
    if(this.path && this.path!==u.state.field(editorInfoField,false)?.file?.path)this.close(false);
@@ -118,7 +139,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     this.status=caption.createSpan({cls:'tp-compare-status',attr:{role:'status'}});
     this.layout=bar.createEl('button',{cls:'tp-compare-layout'});
     this.layout.onmousedown=e=>e.preventDefault();
-    this.layout.onclick=()=>{this.side=!this.side;this.mount();this.view.focus()};
+    this.layout.onclick=()=>this.switchLayout(!this.side);
     const back=this.back=bar.createEl('button',{text:'回到源码'});
     back.onclick=()=>{if(this.pinned)this.go(this.pinned)};
     const x=bar.createEl('button',{text:'×',attr:{'aria-label':'收起对照编辑'}});
@@ -220,6 +241,6 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    this.title=this.format=this.status=this.surface=undefined;
    if(focus){this.view.requestMeasure();this.view.focus()}
   }
-  destroy(){this.abort.abort();this.view.dom.win.cancelAnimationFrame(this.frame);this.close(false);this.button.remove()}
+  destroy(){this.abort.abort();this.view.dom.win.cancelAnimationFrame(this.frame);this.close(false);this.entries.remove()}
  }));
 }

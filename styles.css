@@ -968,3 +968,9 @@
 button.tp-compare-entry { position:absolute;z-index:5;font-size:var(--font-ui-small);padding:2px 6px;color:var(--text-normal);background:var(--background-secondary); }
 button.tp-compare-entry[hidden] { display:none; }
 .tp-render-stage { position:fixed;left:-200vw;top:0;width:800px;visibility:hidden;pointer-events:none; }
+
+.tp-compare-slot { display: block; margin-block: 4px 12px; }
+.tp-compare-slot .tp-compare-pane { border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.tp-compare-slot .tp-compare-surface { max-height: 55vh; }
+.tp-compare-slot .tp-compare-bar { padding-block: 2px; }
+.tp-compare-bar button[hidden] { display:none; }

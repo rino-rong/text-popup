@@ -1,18 +1,23 @@
 import { MarkdownView, Platform, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
-import { MapMode } from '@codemirror/state';
+import { inlinePreviewField, setInlinePreview } from './compare-inline';
+import { MapMode, Transaction } from '@codemirror/state';
 import type TextPopupPlugin from './main';
 import { diagramFences, type DiagramFence } from './compare-fences';
 import { renderDiagram } from './compare-render';
 
 export function registerCompare(plugin: TextPopupPlugin): void {
  if (Platform.isMobile) return;
+ plugin.registerEditorExtension(inlinePreviewField);
  plugin.registerEditorExtension(ViewPlugin.fromClass(class {
   fences: DiagramFence[] = [];
   pinned?: DiagramFence;
   target?: DiagramFence;
   button: HTMLButtonElement;
   pane?: HTMLElement;
+  side = false;
+  layout?: HTMLButtonElement;
+  back?: HTMLButtonElement;
   title?: HTMLElement;
   status?: HTMLElement;
   surface?: HTMLElement;
@@ -28,7 +33,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    this.button=view.dom.createEl('button',{cls:'tp-compare-entry',text:'对照编辑'});
    this.button.hidden=true;
    this.button.onmousedown=e=>e.preventDefault();
-   this.button.onclick=e=>{e.stopPropagation();if(this.target)this.open(this.target)};
+   this.button.onclick=e=>{e.stopPropagation();if(!this.target)return;if(this.target.start===this.pinned?.start)this.close(true);else this.open(this.target)};
    const opts={signal:this.abort.signal};
    view.dom.addEventListener('pointerover',e=>{if(e.target instanceof Element && !this.button.contains(e.target)){this.hover=e.target;this.schedule()}},opts);
    view.dom.addEventListener('pointerleave',()=>{this.hover=null;this.schedule()},opts);
@@ -60,7 +65,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    if(rect.bottom<bounds.top||rect.top>bounds.bottom)return;
    this.button.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
    this.button.style.right=Math.max(4,bounds.right-rect.right+48)+'px';
-   this.target=f;this.button.hidden=false;
+   this.target=f;this.button.setText(this.pinned?.start===f.start?'收起预览':'对照编辑');this.button.hidden=false;
   }
   update(u: ViewUpdate) {
    if(this.path && this.path!==u.state.field(editorInfoField,false)?.file?.path)this.close(false);
@@ -80,9 +85,12 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const v=this.view,host=v.dom.parentElement, path=v.state.field(editorInfoField,false)?.file?.path;
    if(!host?.matches('.markdown-source-view')||!path)return;
    if(!this.pane){
-    this.pane=host.createDiv({cls:'tp-compare-pane'});host.addClass('tp-compare-open');
+    this.pane=v.dom.ownerDocument.createElement('section');this.pane.className='tp-compare-pane';
     const bar=this.pane.createDiv({cls:'tp-compare-bar'});
-    this.title=bar.createEl('strong');const back=bar.createEl('button',{text:'回到源码'});
+    this.title=bar.createEl('strong');this.layout=bar.createEl('button',{cls:'tp-compare-layout'});
+    this.layout.onmousedown=e=>e.preventDefault();
+    this.layout.onclick=()=>{this.side=!this.side;this.mount();this.view.focus()};
+    const back=this.back=bar.createEl('button',{text:'回到源码'});
     back.onclick=()=>{if(this.pinned)this.go(this.pinned)};
     const x=bar.createEl('button',{text:'×',attr:{'aria-label':'收起对照编辑'}});
     x.onmousedown=e=>e.preventDefault();x.onclick=()=>this.close(true);
@@ -90,10 +98,28 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     this.surface=this.pane.createDiv({cls:'tp-compare-surface'});
     v.requestMeasure();
    }
-   if(this.pinned?.start!==f.start){this.last='';this.surface?.empty();this.pinned=f;this.path=path;this.refresh(true)}
+   if(this.pinned?.start!==f.start){this.last='';this.surface?.empty();this.pinned=f;this.path=path;this.refresh(true);this.mount()}
    const h=v.state.selection.main.head;
    if(h<f.start||h>f.end)this.go(f);else v.focus();
    this.hover=null;this.schedule();
+  }
+  showSlot(value: Parameters<typeof setInlinePreview.of>[0]) {
+   this.view.dispatch({effects:setInlinePreview.of(value),annotations:Transaction.addToHistory.of(false)});
+  }
+  mount() {
+   const host=this.view.dom.parentElement,f=this.pinned,p=this.pane;
+   if(!host||!f||!p)return;
+   if(this.side){
+    this.showSlot(null);
+    host.addClass('tp-compare-open');host.append(p);
+   }else{
+    host.removeClass('tp-compare-open');
+    if(p.parentElement===host)p.remove();
+    this.showSlot({start:f.start,end:f.end,pane:p});
+   }
+   this.layout?.setText(this.side?'移回块下':'固定到侧栏');
+   if(this.back)this.back.hidden=!this.side;
+   this.view.requestMeasure();this.schedule();
   }
   go(f:DiagramFence) {
    this.view.dispatch({selection:{anchor:f.body},scrollIntoView:true});this.view.focus();
@@ -112,7 +138,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
      const img=await renderDiagram(plugin.app,f.lang,src,path,this.view.dom.ownerDocument);
      if(token!==this.version||!this.surface)return;
      const y=this.surface.scrollTop,x=this.surface.scrollLeft;
-     this.surface.replaceChildren(img);this.surface.scrollTop=y;this.surface.scrollLeft=x;
+     this.surface.replaceChildren(img);this.view.requestMeasure();this.surface.scrollTop=y;this.surface.scrollLeft=x;
      this.status?.setText('');
      this.status?.removeAttribute('title');
     }catch(e){
@@ -124,7 +150,17 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   }
   close(focus:boolean) {
    this.version++;this.view.dom.win.clearTimeout(this.timer);
-   this.pane?.parentElement?.removeClass('tp-compare-open');this.pane?.remove();this.pane=undefined;
+   const p=this.pane;
+   this.view.dom.parentElement?.removeClass('tp-compare-open');
+   if(p){
+    if(focus)this.showSlot(null);
+    else if(!this.side && this.view.state.field(inlinePreviewField,false)?.anchor?.pane===p){
+     // A view-plugin update cannot dispatch synchronously.
+     queueMicrotask(()=>{if(this.view.dom.isConnected && this.view.state.field(inlinePreviewField,false)?.anchor?.pane===p)this.showSlot(null)});
+    }
+    p.remove();
+   }
+   this.side=false;this.layout=this.back=undefined;this.pane=undefined;
    this.pinned=undefined;this.path=undefined;this.last='';
    this.title=this.status=this.surface=undefined;
    if(focus){this.view.requestMeasure();this.view.focus()}

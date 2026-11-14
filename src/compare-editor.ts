@@ -166,7 +166,11 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     const back=this.back=bar.createEl('button',{text:'回到源码'});
     back.onclick=()=>{if(this.pinned)this.go(this.pinned)};
     const x=bar.createEl('button',{text:'×',attr:{'aria-label':'收起对照编辑'}});
-    x.onmousedown=e=>e.preventDefault();x.onclick=()=>this.close(true);
+    x.onmousedown=e=>e.preventDefault();
+    x.onclick=()=>{
+     if(this.side && this.pinned)this.returnToDiagram(this.pinned);
+     else this.close(true);
+    };
     this.surface=this.pane.createDiv({cls:'tp-compare-surface'});
     v.requestMeasure();
    }

@@ -57,10 +57,17 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     e.preventDefault();e.stopPropagation();
     const f=this.target;if(!f)return;
     if(this.pinned?.start!==f.start){this.side=side;this.open(f)}
-    else if(this.side===side)this.close(true);
+    else if(this.layoutShown(f,side))this.close(true);
+    else if(this.side===side)this.open(f); // Resume inline preview after native takeover.
     else this.switchLayout(side);
    };
    return button;
+  }
+  layoutShown(f:DiagramFence,side:boolean):boolean {
+   if(this.pinned?.start!==f.start || this.side!==side)return false;
+   // A remembered inline anchor can coexist with the native rendered block.
+   // Use the decoration state, not DOM presence (long blocks may be virtualized).
+   return side || this.view.state.field(inlinePreviewField).decorations.size>0;
   }
   switchLayout(side:boolean) {
    this.side=side;this.mount();this.view.focus();
@@ -104,8 +111,8 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     this.entries.style.top=Math.max(2,rect.top-bounds.top+2)+'px';
     this.entries.style.right=Math.max(4,bounds.right-edge+4)+'px';
    }
-   const active=this.pinned?.start===f.start;
-   for(const [button,pressed] of [[this.inlineButton,active&&!this.side],[this.sideButton,active&&this.side]] as const){
+   for(const [button,side] of [[this.inlineButton,false],[this.sideButton,true]] as const){
+    const pressed=this.layoutShown(f,side);
     button.setAttribute('aria-pressed',String(pressed));
     const label=button.getAttribute('aria-label')!;
     button.title=pressed?label+'（点击收起）':label;

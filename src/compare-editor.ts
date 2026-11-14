@@ -6,6 +6,8 @@ import type TextPopupPlugin from './main';
 import { diagramFences, type DiagramFence } from './compare-fences';
 import { renderDiagram } from './compare-render';
 
+const SLOW_RENDER_MS = 450;
+
 export function registerCompare(plugin: TextPopupPlugin): void {
  if (Platform.isMobile) return;
  plugin.registerEditorExtension(inlinePreviewField);
@@ -24,6 +26,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   last = '';
   version = 0;
   timer = 0;
+  slowTimer = 0;
   frame = 0;
   hover: Element | null = null;
   path?: string;
@@ -106,14 +109,16 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    if(!this.pane){
     this.pane=v.dom.ownerDocument.createElement('section');this.pane.className='tp-compare-pane';
     const bar=this.pane.createDiv({cls:'tp-compare-bar'});
-    this.title=bar.createEl('strong');this.layout=bar.createEl('button',{cls:'tp-compare-layout'});
+    const caption=bar.createDiv({cls:'tp-compare-caption'});
+    this.title=caption.createEl('strong');
+    this.status=caption.createSpan({cls:'tp-compare-status',attr:{role:'status'}});
+    this.layout=bar.createEl('button',{cls:'tp-compare-layout'});
     this.layout.onmousedown=e=>e.preventDefault();
     this.layout.onclick=()=>{this.side=!this.side;this.mount();this.view.focus()};
     const back=this.back=bar.createEl('button',{text:'回到源码'});
     back.onclick=()=>{if(this.pinned)this.go(this.pinned)};
     const x=bar.createEl('button',{text:'×',attr:{'aria-label':'收起对照编辑'}});
     x.onmousedown=e=>e.preventDefault();x.onclick=()=>this.close(true);
-    this.status=this.pane.createDiv({cls:'tp-compare-status',attr:{role:'status'}});
     this.surface=this.pane.createDiv({cls:'tp-compare-surface'});
     v.requestMeasure();
    }
@@ -143,6 +148,12 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   go(f:DiagramFence) {
    this.view.dispatch({selection:{anchor:f.body},scrollIntoView:true});this.view.focus();
   }
+  setStatus(message:string, detail=message) {
+   if(!this.status)return;
+   if(this.status.textContent!==message)this.status.setText(message);
+   if(message)this.status.title=detail;
+   else this.status.removeAttribute('title');
+  }
   refresh(force=false) {
    const f=this.pinned,path=this.path;if(!f||!path)return;
    const src=this.view.state.doc.sliceString(f.body,Math.max(f.body,f.close-1));
@@ -150,25 +161,35 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    if(!force&&key===this.last)return;
    this.last=key;const token=++this.version;
    this.title?.setText(f.lang==='mermaid'?'Mermaid':'PlantUML');
-   this.status?.setText('正在更新预览…');
+   this.view.dom.win.clearTimeout(this.slowTimer);
+   const hasImage=!!this.surface?.firstChild;
+   if(!hasImage)this.setStatus('正在生成预览…');
+   else if(this.status?.textContent==='正在更新预览…')this.setStatus('');
+   // Keep a previous error visible until a successful result replaces its image.
    this.view.dom.win.clearTimeout(this.timer);
    this.timer=this.view.dom.win.setTimeout(()=>{void (async()=>{
+    if(hasImage && !this.status?.textContent){
+     this.slowTimer=this.view.dom.win.setTimeout(()=>{
+      if(token===this.version)this.setStatus('正在更新预览…');
+     },SLOW_RENDER_MS);
+    }
     try {
      const img=await renderDiagram(plugin.app,f.lang,src,path,this.view.dom.ownerDocument);
      if(token!==this.version||!this.surface)return;
      const y=this.surface.scrollTop,x=this.surface.scrollLeft;
      this.surface.replaceChildren(img);this.view.requestMeasure();this.surface.scrollTop=y;this.surface.scrollLeft=x;
-     this.status?.setText('');
-     this.status?.removeAttribute('title');
+     this.setStatus('');
     }catch(e){
      if(token!==this.version)return;
-     this.status?.setText(this.surface?.firstChild?'预览未更新':'当前图块暂无可用预览');
-     if(this.status)this.status.title=e instanceof Error?e.message:'渲染失败';
+     const message=this.surface?.firstChild?'预览未更新 · 显示上一次成功结果':'当前图块暂无可用预览';
+     this.setStatus(message,e instanceof Error?message+'：'+e.message:message);
+    }finally{
+     if(token===this.version)this.view.dom.win.clearTimeout(this.slowTimer);
     }
    })()},force?0:400);
   }
   close(focus:boolean) {
-   this.version++;this.view.dom.win.clearTimeout(this.timer);
+   this.version++;this.view.dom.win.clearTimeout(this.timer);this.view.dom.win.clearTimeout(this.slowTimer);
    const p=this.pane;
    this.view.dom.parentElement?.removeClass('tp-compare-open');
    if(p){

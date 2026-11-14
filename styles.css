@@ -961,8 +961,10 @@
 .tp-compare-open > .cm-editor { grid-area:1/2;min-width:0; }
 .tp-compare-pane { grid-area:1/1; min-width:0; display:flex;flex-direction:column;border-inline-end:1px solid var(--background-modifier-border);background:var(--background-primary);color:var(--text-normal); }
 .tp-compare-bar { display:flex;align-items:center;gap:6px;padding:8px; }
-.tp-compare-bar strong { flex:1; }
-.tp-compare-status:not(:empty) { padding:4px 10px;color:var(--text-muted); }
+.tp-compare-caption { flex:1; min-width:0; display:grid; align-items:center; }
+.tp-compare-caption > * { grid-area:1/1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; line-height:1.5; }
+.tp-compare-caption:has(.tp-compare-status:not(:empty)) strong { visibility:hidden; }
+.tp-compare-status { color:var(--text-muted); font-size:var(--font-ui-small); }
 .tp-compare-surface { overflow:auto; padding:10px;min-height:0; }
 .tp-compare-surface img { display:block;max-width:100%;height:auto;margin:auto; }
 button.tp-compare-entry {

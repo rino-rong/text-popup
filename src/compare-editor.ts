@@ -4,6 +4,7 @@ import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
 import type TextPopupPlugin from './main';
 import { parseDiagramIndex, type DiagramIndex, type DiagramFence } from './compare-fences';
+import { PreviewRequestQueue } from './preview-request-queue';
 import { renderDiagram } from './compare-render';
 
 const SLOW_RENDER_MS = 450;
@@ -29,6 +30,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   status?: HTMLElement;
   surface?: HTMLElement;
   last = '';
+  readonly serverQueue = new PreviewRequestQueue<string>();
   version = 0;
   timer = 0;
   slowTimer = 0;
@@ -223,6 +225,8 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const key=f.lang+'\n'+src;
    if(!force&&key===this.last)return;
    this.last=key;const token=++this.version;
+   // Invalidate a queued edit immediately, even during the new edit's debounce.
+   this.serverQueue.clearPending();
    this.view.dom.win.clearTimeout(this.slowTimer);
    const hasImage=!!this.surface?.firstChild;
    if(!hasImage)this.setStatus('正在生成预览…');
@@ -236,7 +240,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
      },SLOW_RENDER_MS);
     }
     try {
-     const img=await renderDiagram(plugin.app,f.lang,src,path,this.view.dom.ownerDocument);
+     const img=await renderDiagram(plugin.app,f.lang,src,path,this.view.dom.ownerDocument,this.serverQueue);
      if(token!==this.version||!this.surface)return;
      const y=this.surface.scrollTop,x=this.surface.scrollLeft;
      this.surface.replaceChildren(img);this.view.requestMeasure();this.surface.scrollTop=y;this.surface.scrollLeft=x;
@@ -251,7 +255,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    })()},force?0:400);
   }
   close(focus:boolean) {
-   this.version++;this.view.dom.win.clearTimeout(this.timer);this.view.dom.win.clearTimeout(this.slowTimer);
+   this.version++;this.serverQueue.clearPending();this.view.dom.win.clearTimeout(this.timer);this.view.dom.win.clearTimeout(this.slowTimer);
    const p=this.pane;
    this.view.dom.parentElement?.removeClass('tp-compare-open');
    if(p){

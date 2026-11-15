@@ -1,5 +1,6 @@
 import { Platform, requestUrl, loadMermaid, type App } from 'obsidian';
 
+import type { PreviewRequestQueue } from './preview-request-queue';
 import { serverDiagramUrl, serverResponseError } from './compare-server';
 
 // The local PlantUML processor exposes an explicit error flag, unlike the image
@@ -11,7 +12,7 @@ interface PlantAdapter {
  localProcessor: { resolveLocalJarCmd(): Promise<{cmd: string; args: string[]}>; generateLocalImage(s: string, type: string, cwd: string): Promise<{image: string; error: boolean}> };
 }
 let seq = 0;
-export async function renderDiagram(app: App, lang: string, source: string, path: string, doc: Document): Promise<HTMLImageElement> {
+export async function renderDiagram(app: App, lang: string, source: string, path: string, doc: Document, serverQueue: PreviewRequestQueue<string>): Promise<HTMLImageElement> {
  let svg: string;
  if (lang === 'mermaid') {
   const api = await loadMermaid() as { parse(s: string): Promise<unknown>; render(id: string, s: string, el: HTMLElement): Promise<{svg: string}> };
@@ -30,11 +31,13 @@ export async function renderDiagram(app: App, lang: string, source: string, path
    // Use the same server as the installed plugin, never substitute another host.
    const base = config.server_url || p.serverProcessor?.getUrl?.();
    if (!base) throw new Error('未找到 PlantUML 服务器地址');
-   const url = await serverDiagramUrl(base, prepared, doc.body.hasClass('theme-dark'));
-   const response = await requestUrl({url, method:'GET', throw:false});
-   const error = serverResponseError(response.status,response.headers);
-   if (error) throw new Error(error);
-   svg = response.text;
+   svg = await serverQueue.submit(async () => {
+    const url = await serverDiagramUrl(base, prepared, doc.body.hasClass('theme-dark'));
+    const response = await requestUrl({url, method:'GET', throw:false});
+    const error = serverResponseError(response.status,response.headers);
+    if (error) throw new Error(error);
+    return response.text;
+   });
    const root = new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
    if (root.localName !== 'svg' || root.namespaceURI !== 'http://www.w3.org/2000/svg' ||
        root.getAttribute('data-diagram-type')?.toUpperCase() === 'ERROR') throw new Error('服务器未返回有效图表');

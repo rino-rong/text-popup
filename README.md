@@ -488,6 +488,8 @@ src/
 - `MarkdownRenderer.render` 是 **append 语义且异步**：连按方向键时两次渲染会交错写进同一个容器导致内容串台。因此每次切换都渲染到**独立的新容器**，并配合自增 `renderToken` 丢弃过期渲染；子组件一律用 `Component.addChild` / `removeChild` 管理（它们会随父组件自动 load / unload），不手写 `load()` / `unload()`。
 - Alt+Click 的缩放过渡**不用 CSS `transition`**，而是 `requestAnimationFrame` 逐帧写 scale 变量与滚动量。屏幕坐标 = 元素原点 − 滚动量 + scale × 元素本地坐标，`transition` 只管得住 `transform` 那一项，滚动还得靠另一条时间线去追 —— 两条时间线一定会错开，中途就能看到锚点脱轨。「每帧先写 scale 变量、再写滚动量」的顺序也不能反：滚动赋值会被夹在由 scale 决定的滚动上限上，反过来会被夹在上一帧的上限上。整个过渡（`VIEW_ZOOM_DURATION` / `easeOutCubic` / `zoomTweenFrame`）是可打断的：切换条目、恢复默认、开始拖拽、关窗都会先 `cancelViewZoom()`。
 
+Markdown 笔记中引用的 PlantUML 图（例如 `![[收发流程示例.puml]]`）：如果 PlantUML 插件提供嵌入动作栏，Text Popup 会在已显示的 SVG 或 PNG 旁添加「放大标注」，与 PlantUML 的「打开图源」并列。放大使用当前图像，标注不写回源文件。旧版 PlantUML 没有该动作栏时不注入按钮。
+
 ### 图表对照编辑（桌面原型）
 
 在 Markdown 编辑视图中，将鼠标移到 PlantUML 或 Mermaid 图块，或把光标移入对应围栏，点击「块下预览」在源码下方看图，或点击「固定到左侧栏」直接在左侧看图、右侧编辑。实时预览中，再点已选中的布局图标会收起对照并返回普通图面（围栏外需有可定位的位置）；左侧栏的 × 也会返回图面；若光标已经移到围栏外，则留在当前位置。块下预览的 × 只收起预览，方便继续改源码。点击「固定到侧栏」把同一张图移到左侧；「移回块下」可以切回，两个动作都保留原编辑器的光标和撤销记录。在实时预览里，块下模式离开围栏后由原生图接回显示。固定后可滚到别处，再用「回到源码」定位。也可以点击预览工具栏的 × 结束。支持顶层闭合的 plantuml、puml、mermaid 围栏，不接管阅读视图、独立 .puml 文件或原放大弹窗。

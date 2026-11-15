@@ -143,6 +143,7 @@ const zhCN: Partial<typeof en> = {
 	'Part of the content could not be exported': '部分内容未能导出',
 
 	// —— 放大图标的 aria-label ——
+	'Magnify and annotate': '放大标注',
 	'Magnify': '放大显示',
 };
 

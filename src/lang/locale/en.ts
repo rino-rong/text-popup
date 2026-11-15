@@ -146,5 +146,6 @@ export default {
 	'Part of the content could not be exported': 'Part of the content could not be exported',
 
 	// —— 放大图标的 aria-label ——
+	'Magnify and annotate': 'Magnify and annotate',
 	'Magnify': 'Magnify',
 };

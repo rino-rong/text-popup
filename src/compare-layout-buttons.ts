@@ -3,8 +3,8 @@ import { t } from './lang/helpers';
 
 export type CompareLayout = 'inline' | 'side';
 
-export function createLayoutButton(parent: HTMLElement, layout: CompareLayout, activate: () => void): HTMLButtonElement {
- const label = layout === 'inline' ? t('Preview below source') : t('Pin preview on the left');
+export function createLayoutButton(parent: HTMLElement, layout: CompareLayout, activate: () => void,
+ label = layout === 'inline' ? t('Preview below source') : t('Pin preview on the left')): HTMLButtonElement {
  const button = parent.createEl('button', {cls:'tp-compare-entry', attr:{
   type:'button', 'aria-label':label, 'aria-pressed':'false', 'data-layout':layout, title:label,
  }});

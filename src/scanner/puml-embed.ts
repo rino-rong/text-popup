@@ -32,7 +32,7 @@ function syncLayoutButtons(owner: HTMLElement, bar: HTMLElement): void {
     const state = owner.dataset.plantumlCompareLayout;
     if (!isLayout(state)) return;
     owner.dispatchEvent(new CustomEvent('plantuml-embed-layout',{detail:{layout:state===layout?'none':layout}}));
-   });
+   }, layout==='side' ? t('Side by side (edit source file in place)') : undefined);
   }
  }
  for (const button of Array.from(group.querySelectorAll<HTMLButtonElement>('[data-layout]'))) {

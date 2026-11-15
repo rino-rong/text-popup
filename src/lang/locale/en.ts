@@ -147,6 +147,7 @@ export default {
 
 	// —— 放大图标的 aria-label ——
 	'Preview below source': 'Preview below source',
+	'Side by side (edit source file in place)': 'Side by side (edit source file in place)',
 	'Pin preview on the left': 'Pin preview on the left',
 	' (click to close)': ' (click to close)',
 	'Diagram layout': 'Diagram layout',

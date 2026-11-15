@@ -145,6 +145,7 @@ const zhTW: Partial<typeof en> = {
 
 	// —— 放大圖示的 aria-label ——
 	'Preview below source': '區塊下方預覽',
+	'Side by side (edit source file in place)': '左右對照（原位編輯圖源）',
 	'Pin preview on the left': '固定到左側欄',
 	' (click to close)': '（點擊收起）',
 	'Diagram layout': '圖表對照配置',

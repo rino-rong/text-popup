@@ -144,6 +144,7 @@ const zhCN: Partial<typeof en> = {
 
 	// —— 放大图标的 aria-label ——
 	'Preview below source': '块下预览',
+	'Side by side (edit source file in place)': '左右对照（原位编辑图源）',
 	'Pin preview on the left': '固定到左侧栏',
 	' (click to close)': '（点击收起）',
 	'Diagram layout': '图表对照布局',

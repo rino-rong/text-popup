@@ -5,6 +5,7 @@
  * 外部调用方的 `import … from './scanner'` 无需改动。
  */
 
+import { clearReadingActions, refreshReadingActions } from './reading';
 import { debounce, Platform } from 'obsidian';
 import {
 	injectAction,
@@ -68,6 +69,7 @@ export function refreshTextPopupActions(host: TextPopupHost): void {
 		return;
 	}
 	if (Platform.isMobile) return;
+	refreshReadingActions(host);
 
 	// 一次遍历 + 类名分类：走 `.cm-embed-block` 的四类区块与表格共用它，不必为每类各跑一次全文档查询。
 	activeDocument.querySelectorAll<HTMLElement>(BLOCK_SELECTOR).forEach((blockEl) => {
@@ -118,6 +120,7 @@ export function refreshTextPopupActions(host: TextPopupHost): void {
  * 引用块图标的显隐由装饰集控制：关总开关时 `notifyQuoteActionsChanged` 把装饰集清空。
  */
 export function removeAllActions(): void {
+	clearReadingActions();
 	activeDocument
 		.querySelectorAll<HTMLElement>(`.${ACTION_CLASS}:not(.${QUOTE_ACTION_CLASS})`)
 		.forEach((actionEl) => {

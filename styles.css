@@ -1004,3 +1004,13 @@ button.tp-compare-entry .svg-icon { width:16px; height:16px; }
 .tp-compare-open > .tp-compare-pane .tp-compare-status { grid-area:2/1; min-width:0; }
 .tp-compare-open > .tp-compare-pane .tp-compare-bar button { grid-row:2; }
 .tp-compare-format[hidden] { display:none; }
+
+.markdown-reading-view .el-pre:has(> .text-popup-reading-zoom) { position:relative; }
+.markdown-reading-view .text-popup-reading-zoom {
+ position:absolute; top:4px; inset-inline-end:4px; z-index:1; display:flex; align-items:center;
+ justify-content:center; width:28px; height:24px; padding:2px; color:var(--text-muted);
+ background:var(--background-secondary); border-radius:var(--radius-s); opacity:0; pointer-events:none;
+}
+.markdown-reading-view .el-pre:hover > .text-popup-reading-zoom,
+.markdown-reading-view .el-pre:focus-within > .text-popup-reading-zoom { opacity:1; pointer-events:auto; }
+.markdown-reading-view .text-popup-reading-zoom .svg-icon { width:16px; height:16px; }

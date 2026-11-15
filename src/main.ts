@@ -1,3 +1,4 @@
+import { registerReadingContexts } from './scanner/reading';
 import { registerCompare } from './compare-editor';
 import { Plugin } from 'obsidian';
 import { registerCommands } from './commands';
@@ -11,6 +12,7 @@ export default class TextPopupPlugin extends Plugin {
 		await this.loadSettings();
 
 		this.addSettingTab(new TextPopupSettingTab(this.app, this));
+		registerReadingContexts(this);
 		registerBlockScanner(this);
 		registerCompare(this);
 		registerCommands(this);

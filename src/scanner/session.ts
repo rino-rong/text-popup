@@ -161,6 +161,15 @@ export function openFirstTextPopup(host: PopupSessionHost, editor: Editor): bool
 	return true;
 }
 
+// Reading view has no active source editor. Use the exact section from the
+// renderer; never fall back to the first diagram or match duplicate captions.
+export function openReadingDiagram(host: PopupSessionHost, doc: Document, text: string, file: TFile, line: number): void {
+	const {source,candidates}=buildPopupSession(host,()=>doc,{getValue:()=>text},file);
+	const index=candidates.findIndex(c=>c.region.kind==='code' && c.region.startLine===line);
+	if(index<0){source.dispose?.();return;}
+	new TextPopupModal(host.app,source,index,host.settings).open();
+}
+
 /**
  * 扫描笔记文本 → 候选集 + 内容来源；点放大图标与命令两条入口共用这一份实现。
  *
@@ -171,7 +180,7 @@ export function openFirstTextPopup(host: PopupSessionHost, editor: Editor): bool
 function buildPopupSession(
 	host: PopupSessionHost,
 	getDoc: () => Document,
-	editor: Editor | null,
+	editor: Pick<Editor, 'getValue'> | null,
 	file: TFile | null,
 ): { candidates: PopupCandidate[]; source: TextPopupSource } {
 	let measureEl: HTMLElement | null = null;

@@ -974,6 +974,7 @@
 }
 .tp-compare-entries { display:inline-flex; flex:none; align-items:center; gap:2px; }
 .cm-editor > .tp-compare-entries { position:absolute; z-index:5; }
+.plantuml-embed-actions > .tp-compare-entries,
 .embed-actions > .tp-compare-entries { position:static; order:-1; }
 button.tp-compare-entry .svg-icon { width:16px; height:16px; }
 .tp-compare-entries > button.tp-compare-entry:hover { background:var(--background-modifier-hover); }
@@ -1014,3 +1015,22 @@ button.tp-compare-entry .svg-icon { width:16px; height:16px; }
 .markdown-reading-view .el-pre:hover > .text-popup-reading-zoom,
 .markdown-reading-view .el-pre:focus-within > .text-popup-reading-zoom { opacity:1; pointer-events:auto; }
 .markdown-reading-view .text-popup-reading-zoom .svg-icon { width:16px; height:16px; }
+
+/* Match the code fence action sizes without changing other PlantUML controls. */
+.plantuml-embed-actions:has(.text-popup-puml-zoom) {
+ gap:2px;
+}
+.plantuml-embed-actions:has(.text-popup-puml-zoom) > :is(.text-popup-puml-zoom, .plantuml-open-source) {
+ display:inline-flex; align-items:center; justify-content:center; flex:none;
+ box-sizing:border-box; width:28px; height:24px; padding:2px 6px;
+ border-radius:var(--radius-s); color:var(--text-normal);
+ background:var(--background-secondary); box-shadow:none;
+}
+.plantuml-embed-actions:has(.text-popup-puml-zoom) > button:hover { background:var(--background-modifier-hover); }
+.plantuml-embed-actions:has(.text-popup-puml-zoom) > button .svg-icon { width:16px; height:16px; }
+
+@media (hover: hover) and (pointer: fine) {
+ .plantuml-embed[data-plantuml-compare-layout="none"]:has(> .plantuml-embed-actions > .tp-puml-layouts):not(:hover):not(:focus-within) > .plantuml-embed-actions {
+  opacity:0;
+ }
+}

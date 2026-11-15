@@ -144,6 +144,10 @@ const zhTW: Partial<typeof en> = {
 	'Part of the content could not be exported': '部分內容未能匯出',
 
 	// —— 放大圖示的 aria-label ——
+	'Preview below source': '區塊下方預覽',
+	'Pin preview on the left': '固定到左側欄',
+	' (click to close)': '（點擊收起）',
+	'Diagram layout': '圖表對照配置',
 	'Magnify and annotate': '放大標註',
 	'Magnify': '放大顯示',
 };

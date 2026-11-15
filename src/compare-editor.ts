@@ -1,10 +1,11 @@
-import { editorLivePreviewField, parseYaml, setIcon, MarkdownView, Platform, editorInfoField } from 'obsidian';
+import { editorLivePreviewField, parseYaml, MarkdownView, Platform, editorInfoField } from 'obsidian';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
 import type TextPopupPlugin from './main';
 import { parseDiagramIndex, type DiagramIndex, type DiagramFence } from './compare-fences';
 import { PreviewRequestQueue } from './preview-request-queue';
+import { createLayoutButton, setLayoutPressed } from './compare-layout-buttons';
 import { renderDiagram } from './compare-render';
 
 const SLOW_RENDER_MS = 450;
@@ -51,13 +52,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    this.schedule();
   }
   createEntry(side:boolean) {
-   const label=side?'固定到左侧栏':'块下预览';
-   const button=this.entries.createEl('button',{cls:'tp-compare-entry',attr:{type:'button','aria-label':label,'aria-pressed':'false','data-layout':side?'side':'inline'}});
-   setIcon(button,side?'panel-left':'panel-bottom');
-   button.title=label;
-   button.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
-   button.onclick=e=>{
-    e.preventDefault();e.stopPropagation();
+   return createLayoutButton(this.entries,side?'side':'inline',()=>{
     const f=this.target;if(!f)return;
     const block=this.entries.closest('.cm-embed-block');
     if(block){
@@ -67,8 +62,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
     else if(this.layoutShown(f,side))this.returnToDiagram(f);
     else if(this.side===side)this.open(f); // Resume inline preview after native takeover.
     else this.switchLayout(side);
-   };
-   return button;
+   });
   }
   layoutShown(f:DiagramFence,side:boolean):boolean {
    if(this.pinned?.start!==f.start || this.side!==side)return false;
@@ -130,9 +124,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    }
    for(const [button,side] of [[this.inlineButton,false],[this.sideButton,true]] as const){
     const pressed=this.layoutShown(f,side);
-    button.setAttribute('aria-pressed',String(pressed));
-    const label=button.getAttribute('aria-label')!;
-    button.title=pressed?label+'（点击收起）':label;
+    setLayoutPressed(button,pressed);
    }
    this.target=f;this.entries.hidden=false;
   }

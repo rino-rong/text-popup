@@ -43,7 +43,7 @@ export function registerBlockScanner(host: TextPopupHost): void {
 	const observer = new MutationObserver(() => {
 		run();
 	});
-	observer.observe(activeDocument.body, { childList: true, subtree: true });
+	observer.observe(activeDocument.body, { childList: true, subtree: true, attributes:true, attributeFilter:['data-plantuml-compare-layout'] });
 	host.register(() => observer.disconnect());
 
 	host.app.workspace.onLayoutReady(() => refreshTextPopupActions(host));

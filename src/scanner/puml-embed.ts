@@ -1,4 +1,5 @@
 import { setIcon, TFile } from 'obsidian';
+import { createLayoutButton, setLayoutPressed, type CompareLayout } from '../compare-layout-buttons';
 import { t } from '../lang/helpers';
 import { TextPopupModal } from '../modal';
 import { isKindEnabled, type TextPopupHost } from './shared';
@@ -13,8 +14,34 @@ function renderedGraphic(owner: HTMLElement): SVGSVGElement | HTMLImageElement |
  return owner.querySelector<SVGSVGElement | HTMLImageElement>(':scope > .plantuml-embed-diagram :is(svg:not(.svg-icon), img[src])') ?? undefined;
 }
 
+const layoutGroup = 'tp-puml-layouts';
+type EmbedLayout = CompareLayout | 'none';
+function isLayout(value: string | undefined): value is EmbedLayout {
+ return value === 'none' || value === 'inline' || value === 'side';
+}
+
+function syncLayoutButtons(owner: HTMLElement, bar: HTMLElement): void {
+ const current = owner.dataset.plantumlCompareLayout;
+ let group = bar.querySelector<HTMLElement>(':scope > .'+layoutGroup);
+ if (!isLayout(current)) { group?.remove(); return; }
+ if (!group) {
+  group = bar.createDiv({cls:'tp-compare-entries interactive-child '+layoutGroup,attr:{role:'group','aria-label':t('Diagram layout')}});
+  bar.prepend(group);
+  for (const layout of ['inline','side'] as const) {
+   createLayoutButton(group,layout,()=>{
+    const state = owner.dataset.plantumlCompareLayout;
+    if (!isLayout(state)) return;
+    owner.dispatchEvent(new CustomEvent('plantuml-embed-layout',{detail:{layout:state===layout?'none':layout}}));
+   });
+  }
+ }
+ for (const button of Array.from(group.querySelectorAll<HTMLButtonElement>('[data-layout]'))) {
+  setLayoutPressed(button,button.dataset.layout===current);
+ }
+}
+
 export function clearPumlActions(): void {
- activeDocument.querySelectorAll('.' + actionClass).forEach(button => button.remove());
+ activeDocument.querySelectorAll('.' + actionClass + ', .' + layoutGroup).forEach(button => button.remove());
 }
 
 export function refreshPumlActions(host: TextPopupHost): void {
@@ -22,11 +49,14 @@ export function refreshPumlActions(host: TextPopupHost): void {
  for (const bar of Array.from(activeDocument.querySelectorAll<HTMLElement>(toolbarSelector))) {
   const owner = bar.closest<HTMLElement>(ownerSelector);
   if (!owner || !owner.closest('.markdown-reading-view, .markdown-source-view') || owner.closest('.mod-text-popup')) continue;
+  syncLayoutButtons(owner, bar);
   const previous = bar.querySelector(':scope > .' + actionClass);
   if (!renderedGraphic(owner)) { previous?.remove(); continue; }
   if (previous) continue;
   const label = t('Magnify and annotate');
   const button = bar.createEl('button', {cls: 'clickable-icon ' + actionClass, attr: {type:'button', 'aria-label':label, title:label}});
+  const sourceButton = bar.querySelector(':scope > .plantuml-open-source');
+  if (sourceButton) bar.insertBefore(button, sourceButton);
   setIcon(button, 'maximize-2');
   button.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
   button.addEventListener('click', event => {

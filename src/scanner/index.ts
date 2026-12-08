@@ -5,6 +5,7 @@
  * 外部调用方的 `import … from './scanner'` 无需改动。
  */
 
+import { clearGalleryActions, refreshGalleryActions } from './gallery';
 import { clearPumlActions, refreshPumlActions } from './puml-embed';
 import { clearReadingActions, refreshReadingActions } from './reading';
 import { debounce, Platform } from 'obsidian';
@@ -71,6 +72,7 @@ export function refreshTextPopupActions(host: TextPopupHost): void {
 	}
 	if (Platform.isMobile) return;
 	refreshReadingActions(host);
+	refreshGalleryActions(host);
 	refreshPumlActions(host);
 
 	// 一次遍历 + 类名分类：走 `.cm-embed-block` 的四类区块与表格共用它，不必为每类各跑一次全文档查询。
@@ -123,6 +125,7 @@ export function refreshTextPopupActions(host: TextPopupHost): void {
  */
 export function removeAllActions(): void {
 	clearReadingActions();
+	clearGalleryActions();
 	clearPumlActions();
 	activeDocument
 		.querySelectorAll<HTMLElement>(`.${ACTION_CLASS}:not(.${QUOTE_ACTION_CLASS})`)

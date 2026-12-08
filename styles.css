@@ -1034,3 +1034,15 @@ button.tp-compare-entry .svg-icon { width:16px; height:16px; }
   opacity:0;
  }
 }
+
+/* Imported Feishu galleries: anchor the action to each figure, not the HTML block. */
+.fs-gallery figure.fs-image:has(> .text-popup-gallery-action) { position:relative; }
+.fs-gallery button.text-popup-gallery-action {
+ position:absolute; inset-block-start:4px; inset-inline-start:4px; z-index:1;
+ display:inline-flex; align-items:center; justify-content:center; width:28px; height:24px;
+ padding:2px; border-radius:var(--radius-s); color:var(--text-normal); background:var(--background-secondary);
+ opacity:0; pointer-events:none;
+}
+.fs-gallery figure.fs-image:hover > .text-popup-gallery-action,
+.fs-gallery figure.fs-image:focus-within > .text-popup-gallery-action { opacity:1; pointer-events:auto; }
+.text-popup-gallery-action .svg-icon { width:16px; height:16px; }

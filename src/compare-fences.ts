@@ -1,5 +1,5 @@
 import type { Text } from '@codemirror/state';
-import { scanBlockLines } from './blocks';
+import { editorBlocks } from './editor-blocks';
 import { diagramName, type ReadYaml } from './compare-title';
 import { matchHeading } from './convert/forward-heading';
 
@@ -12,8 +12,7 @@ export interface DiagramIndex {
 // One immutable editor document, one block scan. The title resolver closes over
 // the same lines and regions. No heading/name work is needed just to show an icon.
 export function parseDiagramIndex(doc: Text): DiagramIndex {
- const lines=doc.toString().split('\n');
- const regions=scanBlockLines(lines);
+ const { lines, regions } = editorBlocks(doc);
  const fences: DiagramFence[]=[];
  const byLine=new Map<number,DiagramFence>();
  for(const b of regions){

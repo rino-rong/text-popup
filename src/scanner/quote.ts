@@ -11,8 +11,8 @@
  * 承载按钮，DOM 由 CM6 托管：不会被冲掉，定位也白拿（`.cm-line` 是 `position: relative`，
  * 核心的 `.embed-actions` 皮肤自带「绝对定位 + 右上角 + 默认透明」）。
  *
- * 与候选集的关系：区间仍由 `blocks.ts` 的 `scanTextBlocks` 算出（`kind === 'quote'`），
- * 这里只负责把图标画上去。两侧必须用**同一个** `scanTextBlocks` + `isKindEnabled`，
+ * 与候选集的关系：区间仍由 `blocks.ts` 的 `scanBlockLines` 算出（`kind === 'quote'`），
+ * 这里只负责把图标画上去。两侧必须用**同一个** `scanBlockLines` + `isKindEnabled`，
  * 否则会出现「有图标没候选」或「有候选没图标」的幽灵。
  */
 
@@ -21,7 +21,7 @@ import type { Extension } from '@codemirror/state';
 import { Decoration, ViewPlugin, WidgetType } from '@codemirror/view';
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view';
 import { Platform } from 'obsidian';
-import { scanTextBlocks } from '../blocks';
+import { editorBlocks } from '../editor-blocks';
 import type { TextBlockRegion } from '../blocks';
 import { readTextBody } from '../extract';
 import { createActionEl } from './inject';
@@ -73,7 +73,7 @@ class QuoteActionWidget extends WidgetType {
 }
 
 /**
- * 扫描全文 → 引用块区间 → 每块一个 widget，挂在**首行行尾**（图标因此落在块的右上角，与核心一致）。
+ * 读取共享解析结果 → 引用块区间 → 每块一个 widget，挂在**首行行尾**（图标因此落在块的右上角，与核心一致）。
  *
  * 三处过滤各有理由：
  * - `Platform.isMobile`：移动端没有悬停，与内置图片图标的行为一致；
@@ -86,7 +86,7 @@ function buildDecorations(view: EditorView, host: TextPopupHost): DecorationSet 
 	if (!host.settings.enabled || !isKindEnabled(host.settings, 'quote')) return Decoration.none;
 
 	const builder = new RangeSetBuilder<Decoration>();
-	for (const region of scanTextBlocks(view.state.doc.toString())) {
+	for (const region of editorBlocks(view.state.doc).regions) {
 		if (region.kind !== 'quote') continue;
 		if (!readTextBody(region)) continue;
 		const line = view.state.doc.line(region.startLine + 1);

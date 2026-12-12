@@ -3,7 +3,7 @@ import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { inlinePreviewField, setInlinePreview } from './compare-inline';
 import { MapMode, Transaction } from '@codemirror/state';
 import type TextPopupPlugin from './main';
-import { parseDiagramIndex, type DiagramIndex, type DiagramFence } from './compare-fences';
+import { compareTarget, parseDiagramIndex, type DiagramIndex, type DiagramFence } from './compare-fences';
 import { PreviewRequestQueue } from './preview-request-queue';
 import { createLayoutButton, setLayoutPressed } from './compare-layout-buttons';
 import { renderDiagram } from './compare-render';
@@ -89,19 +89,14 @@ export function registerCompare(plugin: TextPopupPlugin): void {
    const v=this.view,info=v.state.field(editorInfoField,false);
    this.target=undefined;
    if(!(info instanceof MarkdownView)||info.file?.extension!=='md'||!plugin.settings.enabled){this.entries.hidden=true;return}
-   let f:DiagramFence|undefined, rect: Pick<DOMRect,'top'|'right'|'bottom'> | null=null;
    const hit=this.hover?.closest('.cm-embed-block,.cm-line');
-   if(hit && v.contentDOM.contains(hit)){
-    const pos=v.posAtDOM(hit);
-    f=this.index.fences.find(x=>x.start<=pos && pos<=x.end);
-    if(f&&hit.matches('.cm-embed-block'))rect=hit.getBoundingClientRect();
-   }
-   f??=this.index.fences.find(x=>x.start<=v.state.selection.main.head&&v.state.selection.main.head<=x.end);
+   const {fence:f,block:rendered}=compareTarget(this.index.fences,v.state.selection.main.head,
+    hit && v.contentDOM.contains(hit) ? {pos:v.posAtDOM(hit),block:hit.matches('.cm-embed-block')?hit:null} : undefined);
+   let rect: Pick<DOMRect,'top'|'right'|'bottom'> | undefined=rendered?.getBoundingClientRect();
    if(!f){this.entries.hidden=true;return}
    const bounds=v.dom.getBoundingClientRect();
    const node=v.domAtPos(f.start).node;
    const line=(node.nodeType===1?node as Element:node.parentElement)?.closest('.cm-line');
-   const rendered=hit?.matches('.cm-embed-block') && v.contentDOM.contains(hit) ? hit : null;
    const toolbar=rendered?.querySelector<HTMLElement>(':scope > .embed-actions');
    if(!rect){
     const top=v.coordsAtPos(f.start),bottom=v.coordsAtPos(f.end);

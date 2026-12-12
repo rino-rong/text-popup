@@ -72,3 +72,10 @@ export function parseDiagramIndex(doc: Text): DiagramIndex {
   return titles.get(f)!;
  }};
 }
+
+/** Only a hit on a diagram can supply its toolbar. A cursor fallback owns no hovered block. */
+export function compareTarget(fences: readonly DiagramFence[], head: number, hit?: { pos: number; block: Element | null }) {
+ const at = (pos: number) => fences.find(f => f.start <= pos && pos <= f.end);
+ const hovered = hit && at(hit.pos);
+ return hovered ? { fence: hovered, block: hit.block } : { fence: at(head), block: null };
+}

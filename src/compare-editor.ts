@@ -126,7 +126,7 @@ export function registerCompare(plugin: TextPopupPlugin): void {
   update(u: ViewUpdate) {
    if(this.path && this.path!==u.state.field(editorInfoField,false)?.file?.path)this.close(false);
    if(u.docChanged){
-    this.index=parseDiagramIndex(u.state.doc);
+    this.index=parseDiagramIndex(u.state.doc,u);
     if(this.pinned){
      const a=u.changes.mapPos(this.pinned.start,1,MapMode.TrackAfter);
      const z=u.changes.mapPos(this.pinned.close,1,MapMode.TrackAfter);

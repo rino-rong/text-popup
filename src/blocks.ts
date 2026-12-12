@@ -162,7 +162,8 @@ function listContentColumns(lines: readonly string[], start: number): number {
  * 围栏用这个（**不**含下一条的段落豁免）：围栏可以打断段落。
  */
 export function isCodeIndent(lines: readonly string[], start: number): boolean {
-	return indentColumns(lines[start] ?? '') >= listContentColumns(lines, start) + 4;
+	const indent = indentColumns(lines[start] ?? '');
+	return indent >= 4 && indent >= listContentColumns(lines, start) + 4;
 }
 
 /**
@@ -249,9 +250,8 @@ const FENCE_END = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
  * （列表项内的闭围栏跟着列表缩进，实测 `    ``` ` 能正常闭合 `- 父项` 里的那一格）。
  */
 function matchFencedBlock(lines: readonly string[], start: number): BlockMatch | null {
-	if (isCodeIndent(lines, start)) return null;
 	const fence = FENCE_START.exec(lines[start] ?? '')?.[1];
-	if (!fence) return null;
+	if (!fence || isCodeIndent(lines, start)) return null;
 
 	const limit = listContentColumns(lines, start) + 3;
 	const char = fence[0];
@@ -510,7 +510,7 @@ function firstHitOutsideCode(
  */
 function matchImageBlock(lines: readonly string[], start: number): BlockMatch | null {
 	const line = lines[start] ?? '';
-	if (isIndentedCode(lines, start)) return null;
+	if (!line.includes('![') || isIndentedCode(lines, start)) return null;
 	if (line.trimStart().startsWith('|')) return null;
 
 	const ranges = inlineCodeRanges(line);
@@ -562,7 +562,8 @@ function matchImageBlock(lines: readonly string[], start: number): BlockMatch | 
  * 前置只是让「表格里的图片不单独成条」这条口径不依赖那个内部守卫。
  */
 function matchTableBlock(lines: readonly string[], start: number): BlockMatch | null {
-	if (/^[ \t]/.test(lines[start] ?? '')) return null; // 顶格才是实时预览认的表格
+	const line = lines[start] ?? '';
+	if (!line.includes('|') || /^[ \t]/.test(line)) return null; // 顶格才是实时预览认的表格
 	const table = matchTable(lines, start);
 	if (!table) return null;
 	// matchTable 的 end 是「表格结束后的下一行下标」，区间要的是含末行的行号

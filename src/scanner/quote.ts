@@ -81,12 +81,12 @@ class QuoteActionWidget extends WidgetType {
  * - `readTextBody` 为空：只有 `> ` 的引用块在候选集里也不产条目（`createCandidate` 会返回 null），
  *   不在这里一起过滤就会出现「有图标、点开没反应」。
  */
-function buildDecorations(view: EditorView, host: TextPopupHost): DecorationSet {
+function buildDecorations(view: EditorView, host: TextPopupHost, update?: ViewUpdate): DecorationSet {
 	if (Platform.isMobile) return Decoration.none;
 	if (!host.settings.enabled || !isKindEnabled(host.settings, 'quote')) return Decoration.none;
 
 	const builder = new RangeSetBuilder<Decoration>();
-	for (const region of editorBlocks(view.state.doc).regions) {
+	for (const region of editorBlocks(view.state.doc, update).regions) {
 		if (region.kind !== 'quote') continue;
 		if (!readTextBody(region)) continue;
 		const line = view.state.doc.line(region.startLine + 1);
@@ -116,7 +116,7 @@ export function quoteActionsExtension(host: TextPopupHost): Extension {
 				const forced = update.transactions.some((tr) =>
 					tr.effects.some((effect) => effect.is(refreshQuoteActionsEffect)),
 				);
-				if (update.docChanged || forced) this.decorations = buildDecorations(update.view, host);
+				if (update.docChanged || forced) this.decorations = buildDecorations(update.view, host, update);
 			}
 		},
 		{ decorations: (plugin) => plugin.decorations },

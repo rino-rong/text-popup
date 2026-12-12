@@ -1,3 +1,4 @@
+import { drawInk, type InkSnapshot } from './ink-export';
 import { toCanvas } from 'html-to-image';
 import type { App } from 'obsidian';
 
@@ -145,13 +146,42 @@ async function renderContentCanvas(
 	});
 }
 
+// Standalone pictures already have decoded pixels. Keep their intrinsic
+// resolution regardless of how far the user has zoomed or panned the viewer.
+export async function capturePicture(image: HTMLImageElement, backgroundColor: string, ink?: InkSnapshot): Promise<CaptureResult> {
+	if (!image.complete || !image.naturalWidth || !image.naturalHeight) throw new Error('Image unavailable');
+	// Obsidian may display app:// resources in an opaque image. Decode the
+	// same URL in a detached CORS-enabled image so the canvas can be read.
+	const src = image.currentSrc || image.src;
+	if (/^(?:app|https?):/i.test(src) && image.crossOrigin === null) {
+		const readable = image.ownerDocument.createElement('img');
+		readable.crossOrigin = 'anonymous';
+		readable.referrerPolicy = 'no-referrer';
+		readable.src = src;
+		await readable.decode();
+		image = readable;
+	}
+	const canvas = image.ownerDocument.createElement('canvas');
+	canvas.width = image.naturalWidth;
+	canvas.height = image.naturalHeight;
+	const ctx = canvas.getContext('2d');
+	if (!ctx) throw new Error('Canvas unavailable');
+	ctx.fillStyle = backgroundColor;
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	ctx.drawImage(image, 0, 0);
+	if (ink) drawInk(canvas, ink);
+	return { canvas, partial: false };
+}
+
 /** 内容组：正文整块 + 四周 32px 留白（长图）。 */
 export async function capturePopupImage(
 	node: HTMLElement,
 	opts: { scale: number; backgroundColor: string },
+	ink?: InkSnapshot,
 ): Promise<CaptureResult> {
 	const scale = clampExportScale(opts.scale);
 	const source = await renderContentCanvas(node, { scale, backgroundColor: opts.backgroundColor });
+	if (ink) drawInk(source, ink);
 	return {
 		canvas: withPadding(source, opts.backgroundColor, scale),
 		partial: node.querySelector(UNCAPTURABLE_SELECTOR) !== null,

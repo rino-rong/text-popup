@@ -132,6 +132,13 @@ const zhTW: Partial<typeof en> = {
 	Filtered: '已篩選',
 
 	// —— 匯出圖片（右鍵選單項目與提示）——
+	'Copy image': '複製圖片',
+	'Copy image with annotations': '複製含標註的圖片',
+	'Copy without annotations': '複製不含標註的圖片',
+	'Save annotated image to vault': '將含標註的圖片另存到庫',
+	'Save image to vault': '將圖片另存到庫',
+	'Image copy and save options': '複製與另存新檔',
+	'Annotated image copied': '已複製含標註的圖片',
 	'Copy content as image': '複製內容為圖片',
 	'Export content as image': '匯出內容為圖片',
 	'Copy page as image': '複製頁面為圖片',

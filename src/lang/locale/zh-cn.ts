@@ -131,6 +131,13 @@ const zhCN: Partial<typeof en> = {
 	Filtered: '已筛选',
 
 	// —— 导出图片（右键菜单项与提示）——
+	'Copy image': '复制图片',
+	'Copy image with annotations': '复制带标注图片',
+	'Copy without annotations': '复制无标注图片',
+	'Save annotated image to vault': '将带标注图片另存到库',
+	'Save image to vault': '将图片另存到库',
+	'Image copy and save options': '复制与另存为',
+	'Annotated image copied': '已复制带标注图片',
 	'Copy content as image': '复制内容为图片',
 	'Export content as image': '导出内容为图片',
 	'Copy page as image': '复制页面为图片',

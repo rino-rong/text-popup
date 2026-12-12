@@ -134,6 +134,13 @@ export default {
 	Filtered: 'Filtered',
 
 	// —— 导出图片（右键菜单项与提示）——
+	'Copy image': 'Copy image',
+	'Copy image with annotations': 'Copy image with annotations',
+	'Copy without annotations': 'Copy without annotations',
+	'Save annotated image to vault': 'Save annotated image to vault',
+	'Save image to vault': 'Save image to vault',
+	'Image copy and save options': 'Image copy and save options',
+	'Annotated image copied': 'Annotated image copied',
 	'Copy content as image': 'Copy content as image',
 	'Export content as image': 'Export content as image',
 	'Copy page as image': 'Copy page as image',

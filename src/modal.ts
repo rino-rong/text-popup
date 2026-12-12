@@ -27,6 +27,7 @@ import type { PopupEntry, PopupEntryType } from './filter';
 import type { CaptureResult, ExportScope } from './export';
 import {
 	buildExportFileName,
+	capturePicture,
 	capturePopupImage,
 	capturePopupPage,
 	copyCanvasToClipboard,
@@ -47,6 +48,8 @@ import { InkPanel } from './ink-panel';
 import { inkColors, inkWidths } from './ink-style';
 import { ViewerInk } from './viewer-ink';
 import { ViewerLaser } from './viewer-laser';
+
+type PictureExport = 'annotated' | 'clean';
 
 const DEFAULT_ZOOM = 1;
 
@@ -1701,7 +1704,15 @@ export class TextPopupModal extends Modal {
 		const redo = action('redo-2', t('Redo annotation'), () => this.ink.redo());
 		redo.title += Platform.isWin ? ' (Ctrl+Y)' : Platform.isMacOS ? ' (⌘⇧Z)' : ' (Ctrl+Shift+Z)';
 		const clear = action('eraser', t('Clear annotations on this item'), () => this.ink.clear());
+		const copy = action('copy', t('Copy image'), () =>
+			void this.exportCurrentPage('copy', 'content', this.ink.canClear ? 'annotated' : 'clean'));
+		copy.addClass('text-popup-copy');
+		const more = action('chevron-down', t('Image copy and save options'), () => this.showPictureMenu(more));
+		more.addClass('text-popup-copy-options');
+		more.setAttribute('aria-haspopup', 'menu');
 		this.ink.onChange = () => {
+			copy.title = this.ink.canClear ? t('Copy image with annotations') : t('Copy image');
+			copy.setAttribute('aria-label', copy.title);
 			if (pen.dataset.tool !== this.ink.tool) {
 				pen.dataset.tool = this.ink.tool;
 				setIcon(pen, this.ink.tool === 'pen' ? 'pencil' : 'square');
@@ -1797,6 +1808,23 @@ export class TextPopupModal extends Modal {
 			);
 	}
 
+	private showPictureMenu(button: HTMLElement): void {
+		const menu = new Menu();
+		const hasInk = this.ink.canClear;
+		if (hasInk) {
+			menu.addItem(item => item.setTitle(t('Copy image with annotations')).setIcon('copy')
+				.onClick(() => void this.exportCurrentPage('copy', 'content', 'annotated')));
+		}
+		menu.addItem(item => item.setTitle(hasInk ? t('Copy without annotations') : t('Copy image')).setIcon('image')
+			.onClick(() => void this.exportCurrentPage('copy', 'content', 'clean')));
+		menu.addSeparator();
+		menu.addItem(item => item.setTitle(hasInk ? t('Save annotated image to vault') : t('Save image to vault'))
+			.setIcon('download')
+			.onClick(() => void this.exportCurrentPage('download', 'content', hasInk ? 'annotated' : 'clean')));
+		const rect = button.getBoundingClientRect();
+		menu.showAtPosition({ x: rect.right, y: rect.bottom });
+	}
+
 	/** 移动端：从按钮的位置弹出同一份菜单（那里没有鼠标事件可用）。 */
 	private showExportMenuAtButton(buttonEl: HTMLElement): void {
 		const rect = buttonEl.getBoundingClientRect();
@@ -1817,6 +1845,7 @@ export class TextPopupModal extends Modal {
 	private async exportCurrentPage(
 		mode: 'copy' | 'download',
 		scope: ExportScope,
+		picture?: PictureExport,
 	): Promise<void> {
 		if (this.exporting) return;
 		const node = this.textEl;
@@ -1826,10 +1855,11 @@ export class TextPopupModal extends Modal {
 		}
 		this.exporting = true;
 		try {
-			const { canvas, partial } = await this.captureByScope(scope, node);
+			const { canvas, partial } = await this.captureByScope(scope, node, picture);
+			if (picture && (this.textEl !== node || !node.isConnected)) return;
 			if (mode === 'copy') {
 				await copyCanvasToClipboard(canvas);
-				new Notice(t('Image copied to the clipboard'));
+				new Notice(picture === 'annotated' ? t('Annotated image copied') : t('Image copied to the clipboard'));
 			} else {
 				const format = this.settings.exportImageFormat;
 				const name = buildExportFileName(
@@ -1859,11 +1889,21 @@ export class TextPopupModal extends Modal {
 	 * 按范围取一张图。两组共用倍率与底色（方案 §5：不新增设置项）；页面组额外需要页面盒
 	 * `scrollEl`——它缺失时按内容组兜底，宁可出一张长图也不报错。
 	 */
-	private async captureByScope(scope: ExportScope, textEl: HTMLElement): Promise<CaptureResult> {
+	private async captureByScope(scope: ExportScope, textEl: HTMLElement, picture?: PictureExport): Promise<CaptureResult> {
 		const opts = {
 			scale: this.settings.exportImageScale,
 			backgroundColor: this.resolveExportBackground(),
 		};
+		if (picture) {
+			// The header exports the full item. Keep the original context menu's
+			// content/page commands independent of the annotation toolbar.
+			const images = textEl.querySelectorAll('img');
+			const image = this.graphicPage() && images.length === 1 && !textEl.querySelector('.text-popup-canvas-fit, svg:not(.svg-icon)')
+				? images[0] : undefined;
+			const ink = picture === 'annotated' ? this.ink.snapshot(image ?? textEl) : undefined;
+			if (image) return capturePicture(image, opts.backgroundColor, ink);
+			return capturePopupImage(textEl, opts, ink);
+		}
 		if (scope === 'page' && this.scrollEl) {
 			return capturePopupPage(textEl, this.scrollEl, opts);
 		}

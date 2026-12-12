@@ -893,6 +893,12 @@
 .mod-text-popup .text-popup-annotation-tools [hidden] { display: none; }
 .mod-text-popup .text-popup-annotation-tools button.text-popup-control-button { padding: 0; }
 .mod-text-popup .text-popup-annotation-tools button:disabled { opacity: 0.4; }
+.mod-text-popup .text-popup-annotation-tools .text-popup-copy { margin-inline-start: 4px; }
+.mod-text-popup .text-popup-annotation-tools .text-popup-copy-options { width: 18px; }
+@media (max-width: 340px) {
+	.mod-text-popup .modal-header:has(.text-popup-annotation-tools) { padding-inline-start: 4px; gap: 0; }
+	.mod-text-popup .text-popup-annotation-tools { gap: 0; }
+}
 .mod-text-popup .text-popup-ink-layer {
 	position: absolute;
 	inset: 0;

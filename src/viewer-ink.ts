@@ -1,3 +1,4 @@
+import type { InkSnapshot } from './ink-export';
 import { Component } from 'obsidian';
 import { InkHistory } from './ink-history';
 
@@ -106,6 +107,24 @@ export class ViewerInk extends Component {
 	redo(): void { this.finish(false); this.page.redo(); this.redraw(); }
 	undo(): void { this.finish(false); this.page.undo(); this.redraw(); }
 	clear(): void { this.finish(false); this.page.clear(); this.redraw(); }
+
+	// Snapshot only finished marks on this page. The laser is a separate layer.
+	snapshot(target: HTMLElement): InkSnapshot {
+		const stage = this.stage.getBoundingClientRect();
+		const result: InkSnapshot = { bounds: target.getBoundingClientRect(), strokes: [] };
+		for (const mark of this.marks) {
+			if (mark === this.active?.mark) continue;
+			this.position(mark, stage);
+			const { node, stroke } = mark;
+			const transform = node.getScreenCTM();
+			if (!transform || node.getAttribute('display') === 'none') throw new Error('Annotation target unavailable');
+			result.strokes.push({
+				transform, color: stroke.color, weight: stroke.weight,
+				points: Array.from(node.points, p => [p.x, p.y] as const),
+			});
+		}
+		return result;
+	}
 
 	private redraw(): void {
 		this.resize.disconnect();

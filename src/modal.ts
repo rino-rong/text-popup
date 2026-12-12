@@ -44,6 +44,7 @@ import {
 	ZOOM_STEP,
 } from './settings';
 
+import { CopyFeedback } from './copy-feedback';
 import { InkPanel } from './ink-panel';
 import { inkColors, inkWidths } from './ink-style';
 import { ViewerInk } from './viewer-ink';
@@ -611,7 +612,9 @@ export class TextPopupModal extends Modal {
 	private filterEl: HTMLElement | null = null;
 	private controlsEl: HTMLElement | null = null;
 	/** 导出图片进行中：防重入（连点两次右键不会叠出两张图）。 */
-	private exporting = false;
+	private exporting: HTMLElement | null = null;
+	private queuedExport?: () => void;
+	private copyFeedback?: CopyFeedback;
 	/**
 	 * 过滤态压的那层 scope（惰性建，见 `ensureFilterScope`）。
 	 *
@@ -935,6 +938,8 @@ export class TextPopupModal extends Modal {
 	}
 
 	onClose(): void {
+		this.queuedExport = undefined;
+		this.copyFeedback?.reset();
 		this.component.unload();
 		// 视图缩放 / 平移的监听同样属于「弹窗存续期间」的资源，逐一解绑
 		this.scrollEl.removeEventListener('mousedown', this.onMouseDown);
@@ -1525,6 +1530,8 @@ export class TextPopupModal extends Modal {
 	 */
 	private async renderBody(body: TextPopupBody): Promise<void> {
 		const token = ++this.renderToken;
+		this.queuedExport = undefined;
+		this.copyFeedback?.reset();
 
 		const textEl = this.scrollEl.createDiv({ cls: 'text-popup-text' });
 		this.textEl?.remove();
@@ -1707,12 +1714,12 @@ export class TextPopupModal extends Modal {
 		const copy = action('copy', t('Copy image'), () =>
 			void this.exportCurrentPage('copy', 'content', this.ink.canClear ? 'annotated' : 'clean'));
 		copy.addClass('text-popup-copy');
+		this.copyFeedback = new CopyFeedback(copy);
 		const more = action('chevron-down', t('Image copy and save options'), () => this.showPictureMenu(more));
 		more.addClass('text-popup-copy-options');
 		more.setAttribute('aria-haspopup', 'menu');
 		this.ink.onChange = () => {
-			copy.title = this.ink.canClear ? t('Copy image with annotations') : t('Copy image');
-			copy.setAttribute('aria-label', copy.title);
+			this.copyFeedback?.update(this.ink.canClear);
 			if (pen.dataset.tool !== this.ink.tool) {
 				pen.dataset.tool = this.ink.tool;
 				setIcon(pen, this.ink.tool === 'pen' ? 'pencil' : 'square');
@@ -1847,19 +1854,34 @@ export class TextPopupModal extends Modal {
 		scope: ExportScope,
 		picture?: PictureExport,
 	): Promise<void> {
-		if (this.exporting) return;
 		const node = this.textEl;
 		if (!node) {
 			new Notice(t('Nothing to export'));
 			return;
 		}
-		this.exporting = true;
+		const toolbarCopy = picture && mode === 'copy';
+		if (this.exporting) {
+			// A new item must not lose its first click to the previous PNG encoder.
+			// Only one canvas is processed at a time. Navigation drops queued work.
+			if (this.exporting !== node && !this.queuedExport) {
+				if (toolbarCopy) this.copyFeedback?.busy();
+				this.queuedExport = () => void this.exportCurrentPage(mode, scope, picture);
+			}
+			return;
+		}
+		this.exporting = node;
+		const current = () => this.textEl === node && node.isConnected;
+		if (toolbarCopy) this.copyFeedback?.busy();
+		let result: CaptureResult | undefined;
 		try {
-			const { canvas, partial } = await this.captureByScope(scope, node, picture);
-			if (picture && (this.textEl !== node || !node.isConnected)) return;
+			result = await this.captureByScope(scope, node, picture);
+			if (!current()) return;
+			const { canvas, partial } = result;
 			if (mode === 'copy') {
-				await copyCanvasToClipboard(canvas);
-				new Notice(picture === 'annotated' ? t('Annotated image copied') : t('Image copied to the clipboard'));
+				await copyCanvasToClipboard(canvas, current);
+				if (!current()) return;
+				if (toolbarCopy) this.copyFeedback?.success(picture === 'annotated');
+				else new Notice(t('Image copied to the clipboard'));
 			} else {
 				const format = this.settings.exportImageFormat;
 				const name = buildExportFileName(
@@ -1878,10 +1900,16 @@ export class TextPopupModal extends Modal {
 			// 「尽力而为」：图已经出来了，只是有已知拍不到的内容，补一条提示即可（Discuss Q6）
 			if (partial) new Notice(t('Part of the content could not be exported'));
 		} catch (error) {
+			if (!current()) return;
+			if (toolbarCopy) this.copyFeedback?.reset();
 			console.error('[text-popup] 导出图片失败', error);
 			new Notice(t('Failed to export the image'));
 		} finally {
-			this.exporting = false;
+			if (picture && result) result.canvas.width = 0;
+			this.exporting = null;
+			const queued = this.queuedExport;
+			this.queuedExport = undefined;
+			queued?.();
 		}
 	}
 

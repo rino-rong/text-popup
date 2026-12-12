@@ -134,6 +134,7 @@ export default {
 	Filtered: 'Filtered',
 
 	// —— 导出图片（右键菜单项与提示）——
+	'Copying image…': 'Copying image…',
 	'Copy image': 'Copy image',
 	'Copy image with annotations': 'Copy image with annotations',
 	'Copy without annotations': 'Copy without annotations',

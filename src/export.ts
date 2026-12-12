@@ -338,9 +338,11 @@ export function canvasToBlob(
 }
 
 /** 恒写 PNG（见 `resolveCopyMime`）。失败时抛错，由调用方提示 —— 不静默。 */
-export async function copyCanvasToClipboard(canvas: HTMLCanvasElement): Promise<void> {
+export async function copyCanvasToClipboard(canvas: HTMLCanvasElement, current: () => boolean = () => true): Promise<void> {
 	const mime = resolveCopyMime();
 	const blob = await canvasToBlob(canvas, mime);
+	// The user may have changed items while a large PNG was being encoded.
+	if (!current()) return;
 	await navigator.clipboard.write([new ClipboardItem({ [mime]: blob })]);
 }
 

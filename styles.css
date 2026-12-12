@@ -899,6 +899,12 @@
 	.mod-text-popup .modal-header:has(.text-popup-annotation-tools) { padding-inline-start: 4px; gap: 0; }
 	.mod-text-popup .text-popup-annotation-tools { gap: 0; }
 }
+.mod-text-popup .text-popup-copy[data-icon="check"] { color: var(--color-green); }
+.mod-text-popup .text-popup-copy[aria-busy="true"] { cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+	.mod-text-popup .text-popup-copy[aria-busy="true"] .svg-icon { animation: tp-copy-progress 1s linear infinite; }
+}
+@keyframes tp-copy-progress { to { transform: rotate(360deg); } }
 .mod-text-popup .text-popup-ink-layer {
 	position: absolute;
 	inset: 0;

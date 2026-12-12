@@ -132,6 +132,7 @@ const zhTW: Partial<typeof en> = {
 	Filtered: '已篩選',
 
 	// —— 匯出圖片（右鍵選單項目與提示）——
+	'Copying image…': '正在複製圖片…',
 	'Copy image': '複製圖片',
 	'Copy image with annotations': '複製含標註的圖片',
 	'Copy without annotations': '複製不含標註的圖片',

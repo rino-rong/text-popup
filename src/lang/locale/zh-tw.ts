@@ -133,6 +133,8 @@ const zhTW: Partial<typeof en> = {
 
 	// —— 匯出圖片（右鍵選單項目與提示）——
 	'Copying image…': '正在複製圖片…',
+	'Image copy failed. Please retry.': '複製圖片失敗，請重試。',
+	'Could not confirm the image on the clipboard. Please retry.': '未能確認新圖片已寫入剪貼簿，請重試。',
 	'Copy image': '複製圖片',
 	'Copy image with annotations': '複製含標註的圖片',
 	'Copy without annotations': '複製不含標註的圖片',

@@ -132,6 +132,8 @@ const zhCN: Partial<typeof en> = {
 
 	// —— 导出图片（右键菜单项与提示）——
 	'Copying image…': '正在复制图片…',
+	'Image copy failed. Please retry.': '复制图片失败，请重试。',
+	'Could not confirm the image on the clipboard. Please retry.': '未能确认新图片已写入剪贴板，请重试。',
 	'Copy image': '复制图片',
 	'Copy image with annotations': '复制带标注图片',
 	'Copy without annotations': '复制无标注图片',

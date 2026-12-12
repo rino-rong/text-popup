@@ -135,6 +135,8 @@ export default {
 
 	// —— 导出图片（右键菜单项与提示）——
 	'Copying image…': 'Copying image…',
+	'Image copy failed. Please retry.': 'Image copy failed. Please retry.',
+	'Could not confirm the image on the clipboard. Please retry.': 'Could not confirm the image on the clipboard. Please retry.',
 	'Copy image': 'Copy image',
 	'Copy image with annotations': 'Copy image with annotations',
 	'Copy without annotations': 'Copy without annotations',

@@ -1,3 +1,5 @@
+import { Platform } from 'obsidian';
+import { writeImage } from './image-clipboard';
 import { drawInk, type InkSnapshot } from './ink-export';
 import { toCanvas } from 'html-to-image';
 import type { App } from 'obsidian';
@@ -278,15 +280,16 @@ export async function capturePopupPage(
 	opts: { scale: number; backgroundColor: string },
 ): Promise<CaptureResult> {
 	const scale = clampExportScale(opts.scale);
+	const { sx, sy } = computePageCrop(resolvePageGeometry(scrollEl, textEl));
+	const boxWidth = scrollEl.clientWidth, boxHeight = scrollEl.clientHeight;
 	const source = await renderContentCanvas(textEl, {
 		scale,
 		backgroundColor: opts.backgroundColor,
 	});
-	const { sx, sy } = computePageCrop(resolvePageGeometry(scrollEl, textEl));
 	return {
 		canvas: cropToPage(source, {
-			boxWidth: scrollEl.clientWidth,
-			boxHeight: scrollEl.clientHeight,
+			boxWidth,
+			boxHeight,
 			sx,
 			sy,
 			backgroundColor: opts.backgroundColor,
@@ -343,7 +346,7 @@ export async function copyCanvasToClipboard(canvas: HTMLCanvasElement, current: 
 	const blob = await canvasToBlob(canvas, mime);
 	// The user may have changed items while a large PNG was being encoded.
 	if (!current()) return;
-	await navigator.clipboard.write([new ClipboardItem({ [mime]: blob })]);
+	await writeImage(blob, Platform.isWin, current);
 }
 
 /**

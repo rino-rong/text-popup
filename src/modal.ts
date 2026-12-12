@@ -44,11 +44,15 @@ import {
 	ZOOM_STEP,
 } from './settings';
 
+import { ClipboardUnconfirmed } from './image-clipboard';
 import { CopyFeedback } from './copy-feedback';
 import { InkPanel } from './ink-panel';
 import { inkColors, inkWidths } from './ink-style';
 import { ViewerInk } from './viewer-ink';
 import { ViewerLaser } from './viewer-laser';
+
+// A copy requested in a newly opened popup supersedes a closing popup's encoder.
+let latestCopy = 0;
 
 type PictureExport = 'annotated' | 'clean';
 
@@ -613,7 +617,8 @@ export class TextPopupModal extends Modal {
 	private controlsEl: HTMLElement | null = null;
 	/** 导出图片进行中：防重入（连点两次右键不会叠出两张图）。 */
 	private exporting: HTMLElement | null = null;
-	private queuedExport?: () => void;
+	private queuedExport?: { mode: 'copy' | 'download'; run: () => Promise<void> };
+	private closed = false;
 	private copyFeedback?: CopyFeedback;
 	/**
 	 * 过滤态压的那层 scope（惰性建，见 `ensureFilterScope`）。
@@ -819,6 +824,7 @@ export class TextPopupModal extends Modal {
 	};
 
 	onOpen(): void {
+		this.closed = false;
 		this.modalEl.addClass('mod-text-popup');
 		this.updateTitle();
 
@@ -938,7 +944,12 @@ export class TextPopupModal extends Modal {
 	}
 
 	onClose(): void {
+		this.closed = true;
+		const queued = this.queuedExport;
 		this.queuedExport = undefined;
+		// Snapshot the waiting item's geometry and ink while they still exist.
+		// A close retains its identity, whereas navigation replaces textEl.
+		if (queued?.mode === 'copy') void queued.run();
 		this.copyFeedback?.reset();
 		this.component.unload();
 		// 视图缩放 / 平移的监听同样属于「弹窗存续期间」的资源，逐一解绑
@@ -1860,18 +1871,30 @@ export class TextPopupModal extends Modal {
 			return;
 		}
 		const toolbarCopy = picture && mode === 'copy';
+		if (this.exporting === node || this.queuedExport) return;
+		const copyId = mode === 'copy' ? ++latestCopy : undefined;
+		const run = () => this.runExport(node, mode, scope, picture, copyId);
+		if (toolbarCopy) this.copyFeedback?.busy();
 		if (this.exporting) {
-			// A new item must not lose its first click to the previous PNG encoder.
-			// Only one canvas is processed at a time. Navigation drops queued work.
-			if (this.exporting !== node && !this.queuedExport) {
-				if (toolbarCopy) this.copyFeedback?.busy();
-				this.queuedExport = () => void this.exportCurrentPage(mode, scope, picture);
-			}
+			// The old item is still encoding. Only the latest visible item can wait.
+			this.queuedExport = { mode, run };
 			return;
 		}
+		await run();
+	}
+
+	private async runExport(
+		node: HTMLElement,
+		mode: 'copy' | 'download',
+		scope: ExportScope,
+		picture: PictureExport | undefined,
+		copyId: number | undefined,
+	): Promise<void> {
+		const current = () => this.textEl === node && (mode === 'copy'
+			? copyId === latestCopy && (node.isConnected || this.closed)
+			: node.isConnected);
+		if (!current()) return;
 		this.exporting = node;
-		const current = () => this.textEl === node && node.isConnected;
-		if (toolbarCopy) this.copyFeedback?.busy();
 		let result: CaptureResult | undefined;
 		try {
 			result = await this.captureByScope(scope, node, picture);
@@ -1880,8 +1903,8 @@ export class TextPopupModal extends Modal {
 			if (mode === 'copy') {
 				await copyCanvasToClipboard(canvas, current);
 				if (!current()) return;
-				if (toolbarCopy) this.copyFeedback?.success(picture === 'annotated');
-				else new Notice(t('Image copied to the clipboard'));
+				if (picture && !this.closed) this.copyFeedback?.success(picture === 'annotated');
+				else new Notice(picture === 'annotated' ? t('Annotated image copied') : t('Image copied to the clipboard'));
 			} else {
 				const format = this.settings.exportImageFormat;
 				const name = buildExportFileName(
@@ -1901,15 +1924,18 @@ export class TextPopupModal extends Modal {
 			if (partial) new Notice(t('Part of the content could not be exported'));
 		} catch (error) {
 			if (!current()) return;
-			if (toolbarCopy) this.copyFeedback?.reset();
-			console.error('[text-popup] 导出图片失败', error);
-			new Notice(t('Failed to export the image'));
+			if (picture && mode === 'copy' && !this.closed) this.copyFeedback?.reset();
+			console.error('[text-popup] Image export failed', error);
+			if (error instanceof ClipboardUnconfirmed) new Notice(t('Could not confirm the image on the clipboard. Please retry.'));
+			else new Notice(mode === 'copy' ? t('Image copy failed. Please retry.') : t('Failed to export the image'));
 		} finally {
 			if (picture && result) result.canvas.width = 0;
-			this.exporting = null;
-			const queued = this.queuedExport;
-			this.queuedExport = undefined;
-			queued?.();
+			if (this.exporting === node) {
+				this.exporting = null;
+				const queued = this.queuedExport;
+				this.queuedExport = undefined;
+				if (queued) void queued.run();
+			}
 		}
 	}
 
